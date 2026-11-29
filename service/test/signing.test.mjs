@@ -340,10 +340,10 @@ test("S1 restarts after TV2 locked the contract and before its reply reaches sig
       signal: AbortSignal.timeout(5000),
     });
   let child = startSigning();
-  async function stopSigning() {
+  async function stopSigning(signal = "SIGTERM") {
     if (child.exitCode !== null || child.signalCode !== null) return;
     const exited = once(child, "exit");
-    child.kill();
+    child.kill(signal);
     await exited;
   }
   try {
@@ -356,7 +356,8 @@ test("S1 restarts after TV2 locked the contract and before its reply reaches sig
       locked,
       result.then(() => assert.fail("TV2 was not locked")),
     ]);
-    await stopSigning();
+    // Bypass graceful shutdown so only a restart can recover the locked contract.
+    await stopSigning("SIGKILL");
     assert.ok((await result) instanceof Error);
     assert.equal(contractStates.get("C-AGREED-RECOVERY"), "SIGNING");
     pauseRecoveryLock = undefined;
