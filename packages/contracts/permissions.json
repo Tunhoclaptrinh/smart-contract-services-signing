@@ -263,6 +263,7 @@
         {
           "key": "documents:read",
           "grants": {
+            "SUPPLIER": "assigned",
             "CONTRACT_OWNER": "org",
             "FINANCE_APPROVER": "org",
             "SECONDARY_APPROVER": "org",
@@ -281,6 +282,7 @@
         {
           "key": "documents:download",
           "grants": {
+            "SUPPLIER": "assigned",
             "CONTRACT_OWNER": "org",
             "FINANCE_APPROVER": "org",
             "SECONDARY_APPROVER": "org",

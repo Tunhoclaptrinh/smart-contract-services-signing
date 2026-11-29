@@ -1,0 +1,101 @@
+import { readFileSync } from "node:fs";
+import fontkit from "@pdf-lib/fontkit";
+import { PDFDocument, type PDFPage } from "pdf-lib";
+import type { ContractPackageV1 } from "@sc/nest-common";
+
+const fontFiles = ["latin", "vietnamese", "latin-ext"].map((subset) =>
+  readFileSync(
+    require.resolve(
+      `@fontsource/noto-sans/files/noto-sans-${subset}-400-normal.woff`,
+    ),
+  ),
+);
+
+export async function renderContractPdf(
+  contractId: string,
+  snapshot?: Partial<ContractPackageV1>,
+) {
+  const pdf = await PDFDocument.create();
+  pdf.registerFontkit(fontkit);
+  const fonts = await Promise.all(fontFiles.map((font) => pdf.embedFont(font)));
+  const characterSets = fonts.map((font) => new Set(font.getCharacterSet()));
+  const margin = 56;
+  const lineHeight = 19;
+  let page: PDFPage;
+  let y = 0;
+
+  function line(text: string, size = 11) {
+    const parts = text.normalize("NFC").match(/\S+\s*|\s+/gu) ?? [];
+    let x = margin;
+    function advance() {
+      if (!page || y < margin + lineHeight) {
+        page = pdf.addPage([595.28, 841.89]);
+        y = page.getHeight() - margin;
+      }
+      x = margin;
+      y -= lineHeight;
+    }
+    advance();
+    for (const part of parts) {
+      const runs: { fontIndex: number; text: string }[] = [];
+      for (const character of part) {
+        let fontIndex = characterSets.findIndex((set) =>
+          set.has(character.codePointAt(0)!),
+        );
+        if (fontIndex === -1) fontIndex = 0;
+        const previous = runs.at(-1);
+        if (previous?.fontIndex === fontIndex) previous.text += character;
+        else runs.push({ fontIndex, text: character });
+      }
+      const width = runs.reduce(
+        (sum, run) =>
+          sum + fonts[run.fontIndex].widthOfTextAtSize(run.text, size),
+        0,
+      );
+      if (x > margin && x + width > page!.getWidth() - margin) advance();
+      for (const run of runs) {
+        const font = fonts[run.fontIndex];
+        page!.drawText(run.text, { x, y, font, size });
+        x += font.widthOfTextAtSize(run.text, size);
+      }
+    }
+  }
+
+  const contract = snapshot?.contract;
+  const title = contract?.title ?? "Hợp đồng mô phỏng";
+  pdf.setTitle(title);
+  line("HỢP ĐỒNG", 17);
+  line(title, 14);
+  line(`Mã hợp đồng: ${contract?.code ?? contractId}`);
+  if (!contract) line("Tài liệu mẫu phục vụ kiểm thử ký.");
+  line(`Bên mua: ${snapshot?.parties?.buyer.name ?? "Bên mua mẫu"}`);
+  line(
+    `Nhà cung cấp: ${snapshot?.parties?.supplier.name ?? "Nhà cung cấp mẫu"}`,
+  );
+  if (contract) {
+    line(`Loại hợp đồng: ${contract.type}`);
+    line(`Giá trị hợp đồng: ${contract.valueVnd} VND`);
+    line(`Thời hạn: ${contract.start} đến ${contract.end}`);
+    line(`Chính sách phê duyệt chi: ${contract.approvalPolicy}`);
+    if (contract.legalProfile) line(`Hồ sơ pháp lý: ${contract.legalProfile}`);
+  }
+  if (snapshot?.milestones?.length) {
+    line("");
+    line("MỐC THANH TOÁN", 13);
+    for (const milestone of snapshot.milestones) {
+      line(
+        `${milestone.sequence}. ${milestone.type} · hạn ${milestone.due} · ${milestone.percent}% · ${milestone.plannedVnd} VND`,
+      );
+      if (milestone.requiredEvents.length)
+        line(`Chứng từ: ${milestone.requiredEvents.join(", ")}`);
+      if (milestone.approvalRoles.length)
+        line(`Phê duyệt: ${milestone.approvalRoles.join(", ")}`);
+    }
+  }
+  line("");
+  line(
+    "ĐẠI DIỆN BÊN MUA                              ĐẠI DIỆN NHÀ CUNG CẤP",
+    11,
+  );
+  return Buffer.from(await pdf.save());
+}

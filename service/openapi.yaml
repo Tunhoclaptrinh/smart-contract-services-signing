@@ -1,0 +1,505 @@
+openapi: 3.1.0
+info:
+  title: signing
+  version: 1.0.0
+  description: >
+    Document vault (SHA-256), ordered signing sessions (Saga S1/S2), simulated remote signing
+    provider integration, evidence/signature verification, and public hash verification.
+    Success bodies use `{ success: true, data, requestId }`; errors use RFC 9457
+    `application/problem+json` with `code`.
+servers:
+  - url: http://127.0.0.1:3000/api/v1
+    description: through the gateway
+  - url: http://127.0.0.1:3004/api/v1
+    description: signing directly (development)
+security:
+  - bearer: []
+tags:
+  - name: documents
+  - name: signing-sessions
+  - name: verifications
+  - name: public
+paths:
+  /documents:
+    post:
+      tags: [documents]
+      summary: Upload a contract or evidence document (multipart/form-data)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                contractId:
+                  type: string
+                purpose:
+                  type: string
+                  enum: [PRIMARY, APPENDIX, EVIDENCE]
+      responses:
+        "201":
+          description: Document stored with SHA-256
+        "413":
+          $ref: "#/components/responses/Problem"
+          description: "FILE_TOO_LARGE (BR-A11)"
+        "415":
+          $ref: "#/components/responses/Problem"
+          description: "UNSUPPORTED_MEDIA_TYPE (BR-A11, magic bytes check)"
+  /documents/{id}:
+    get:
+      tags: [documents]
+      summary: Get document metadata
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Document metadata
+        "404":
+          $ref: "#/components/responses/Problem"
+          description: "DOCUMENT_NOT_FOUND"
+  /documents/{id}/content:
+    get:
+      tags: [documents]
+      summary: Download document bytes after SHA-256 integrity verification
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Raw document bytes
+        "404":
+          $ref: "#/components/responses/Problem"
+          description: "DOCUMENT_NOT_FOUND"
+        "409":
+          $ref: "#/components/responses/Problem"
+          description: "DOCUMENT_CHANGED (BR-A10)"
+  /documents/{id}/signature-positions:
+    put:
+      tags: [documents]
+      summary: Save normalized signature boxes on an unfrozen primary PDF
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [positions]
+              properties:
+                positions:
+                  type: array
+                  maxItems: 100
+                  items:
+                    type: object
+                    required: [signerUserId, page, x, y, width, height]
+                    properties:
+                      signerUserId: { type: string }
+                      page: { type: integer, minimum: 1 }
+                      x: { type: number, minimum: 0, maximum: 1 }
+                      y: { type: number, minimum: 0, maximum: 1 }
+                      width: { type: number, minimum: 0.01, maximum: 1 }
+                      height: { type: number, minimum: 0.01, maximum: 1 }
+      responses:
+        "200": { description: Document with stored signature positions }
+        "400":
+          {
+            description: "INVALID_SIGNATURE_POSITIONS, SLOT_OVERLAP, INVALID_PDF, PDF_REQUIRED, PRIMARY_DOCUMENT_REQUIRED",
+          }
+        "403": { description: "DOCUMENT_ACCESS_DENIED" }
+        "404": { description: "DOCUMENT_NOT_FOUND" }
+        "409": { description: "DOCUMENT_FROZEN" }
+  /signing-sessions/contracts/{contractId}/setup:
+    get:
+      tags: [signing-sessions]
+      summary: Read contract state and ordered signers from the contract service
+      parameters:
+        - {
+            name: contractId,
+            in: path,
+            required: true,
+            schema: { type: string },
+          }
+      responses:
+        "200":
+          {
+            description: "Setup with title, status, signers and optional documentId",
+          }
+        "403":
+          { description: "Access denied by contract or missing signing:sign" }
+        "404": { description: "CONTRACT_NOT_FOUND" }
+  /signing-sessions/contracts/{contractId}/document:
+    post:
+      tags: [documents]
+      summary: Generate a PDF from the contract snapshot provided by the contract service
+      parameters:
+        - {
+            name: contractId,
+            in: path,
+            required: true,
+            schema: { type: string },
+          }
+      responses:
+        "201": { description: Stored primary PDF metadata with SHA-256 }
+        "403":
+          {
+            description: "Access denied by contract or missing documents:upload",
+          }
+        "404": { description: "CONTRACT_NOT_FOUND" }
+        "409": { description: "CONTRACT_PACKAGE_REQUIRED" }
+  /signing-sessions/{id}/steps/{n}/challenge:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - {
+          name: n,
+          in: path,
+          required: true,
+          schema: { type: integer, minimum: 1 },
+        }
+    get:
+      tags: [signing-sessions]
+      summary: Read the simulated device challenge for the assigned signer
+      responses:
+        "200":
+          {
+            description: "Provider status and, if pending, confirmation code and expiration",
+          }
+        "403": { description: "NOT_ASSIGNED_SIGNER" }
+        "404": { description: "DEVICE_CHALLENGE_NOT_FOUND" }
+    post:
+      tags: [signing-sessions]
+      summary: Confirm the simulated device signature with the one-time code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, pattern: "^[0-9]{4}$" }
+      responses:
+        "201":
+          {
+            description: "APPROVED. The service reconciles the resulting signature.",
+          }
+        "403": { description: "NOT_ASSIGNED_SIGNER" }
+        "404": { description: "DEVICE_CHALLENGE_NOT_FOUND" }
+        "409":
+          { description: "DEVICE_CHALLENGE_PENDING, DEVICE_CHALLENGE_EXPIRED" }
+        "422": { description: "DEVICE_CODE_INVALID" }
+  /signing-sessions:
+    get:
+      tags: [signing-sessions]
+      summary: List signing sessions visible to the current organization or assigned signer
+      responses:
+        "200":
+          description: "Summary array: id, contractId, title, status, nextSignerName, userStepStatus; excludes signature proofs"
+        "403":
+          $ref: "#/components/responses/Problem"
+          description: "Missing signing:verify permission"
+    post:
+      tags: [signing-sessions]
+      summary: Start a signing session (Saga S1 with reverse compensation)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSigningSession"
+      responses:
+        "201":
+          description: Signing session created with step 1 CURRENT
+        "400":
+          $ref: "#/components/responses/Problem"
+          description: "VALIDATION_FAILED"
+        "409":
+          $ref: "#/components/responses/Problem"
+          description: "CONTRACT_NOT_AGREED, SIGNING_ALREADY_EXISTS"
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: "SAGA_COMPENSATED, SAGA_COMPENSATION_PENDING, CONTRACT_SERVICE_NOT_CONFIGURED"
+  /signing-sessions/{id}:
+    get:
+      tags: [signing-sessions]
+      summary: Get signing session details and ordered steps
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Signing session
+        "404":
+          $ref: "#/components/responses/Problem"
+          description: "SIGNING_NOT_FOUND"
+  /signing-sessions/{id}/correct:
+    post:
+      tags: [signing-sessions]
+      summary: Replace the PDF and resend a declined signing session from step one
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - {
+            name: Idempotency-Key,
+            in: header,
+            required: true,
+            schema: { type: string },
+          }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [documentId]
+              properties:
+                documentId:
+                  {
+                    type: string,
+                    description: New primary PDF uploaded for the same contract,
+                  }
+      responses:
+        "201":
+          {
+            description: Replacement session with the same signers and placements,
+            ready at the first step,
+          }
+        "400": { description: INVALID_PDF or INVALID_SIGNATURE_POSITIONS }
+        "403":
+          {
+            description: SIGNING_CORRECTION_NOT_ALLOWED or DOCUMENT_ACCESS_DENIED,
+          }
+        "404": { description: SIGNING_NOT_FOUND or DOCUMENT_NOT_FOUND }
+        "409":
+          {
+            description: SIGNING_REJECTION_REQUIRED,
+            SIGNING_ALREADY_REPLACED,
+            REPLACEMENT_DOCUMENT_UNCHANGED,
+            DOCUMENT_CONTRACT_MISMATCH or DOCUMENT_FROZEN,
+          }
+  /signing-sessions/{id}/steps/{n}/reject:
+    post:
+      tags: [signing-sessions]
+      summary: Record a decline from step 2 onward if the current signer did not create the session
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - {
+            name: n,
+            in: path,
+            required: true,
+            schema: { type: integer, minimum: 2 },
+          }
+        - {
+            name: Idempotency-Key,
+            in: header,
+            required: true,
+            schema: { type: string },
+          }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        "201":
+          {
+            description: Session enters CHANGES_REQUIRED and all signatures on this version become void.,
+          }
+        "400": { description: Invalid reason or missing idempotency key }
+        "403":
+          { description: NOT_ASSIGNED_SIGNER or SIGNING_REJECTION_NOT_ALLOWED }
+        "404": { description: SIGNING_NOT_FOUND or STEP_NOT_FOUND }
+        "409": { description: NOT_YOUR_TURN or ALREADY_SIGNED }
+  /signing-sessions/{id}/steps/{n}/sign:
+    post:
+      tags: [signing-sessions]
+      summary: Sign a specific step in order (idempotent)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: n
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignStep"
+      responses:
+        "200":
+          description: Step signed (and contract activated if final step)
+        "202":
+          description: PENDING_PROVIDER (queued for reconciliation)
+        "403":
+          $ref: "#/components/responses/Problem"
+          description: "NOT_ASSIGNED_SIGNER (BR-A09)"
+        "409":
+          $ref: "#/components/responses/Problem"
+          description: "NOT_YOUR_TURN, ALREADY_SIGNED, SIGNING_CHANGES_REQUIRED, DOCUMENT_CHANGED, IMAGE_NOT_ALLOWED, INVALID_SIGNATURE_PROOF (BR-A09, BR-A10)"
+  /verifications:
+    post:
+      tags: [verifications]
+      summary: Request asynchronous signature/evidence verification
+      description: >
+        For SIGNATURE or CERTIFICATE requests with documentId only, an existing
+        authorized signing session for that document is linked if available.
+        With the simulated session profile enabled, verification checks demo
+        revocations and reports timestampAt from the verified signing payload.
+        External certificate and timestamp checks use separate evidence.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateVerification"
+      responses:
+        "202":
+          description: VERIFYING
+        "403":
+          $ref: "#/components/responses/Problem"
+          description: "Permission denied or the caller cannot access the document or session"
+        "404":
+          $ref: "#/components/responses/Problem"
+          description: "DOCUMENT_NOT_FOUND or SIGNING_NOT_FOUND"
+        "422":
+          $ref: "#/components/responses/Problem"
+          description: "NOTHING_TO_VERIFY"
+  /verifications/{id}:
+    get:
+      tags: [verifications]
+      summary: Get verification result and stored evidence (BR-A12)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Verification status and evidence
+        "403":
+          $ref: "#/components/responses/Problem"
+          description: "PERMISSION_DENIED or VERIFICATION_ACCESS_DENIED"
+        "404":
+          $ref: "#/components/responses/Problem"
+          description: "VERIFICATION_NOT_FOUND"
+  /public/verify:
+    get:
+      tags: [public]
+      summary: Public document hash verification (no login required)
+      security: []
+      parameters:
+        - name: hash
+          in: query
+          required: true
+          schema: { type: string, pattern: "^[a-f0-9]{64}$" }
+      responses:
+        "200":
+          description: "VALID when at least one completed document matches. If more than one intact sealed document matches, multipleMatches is true and contract-specific fields are omitted. INVALID when all completed candidates fail integrity checking."
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: { type: boolean }
+                  requestId: { type: string }
+                  data:
+                    type: object
+                    required: [status, sha256]
+                    properties:
+                      status: { type: string, enum: [VALID, UNKNOWN, INVALID] }
+                      sha256: { type: string }
+                      level: { type: string, enum: [SIMULATED] }
+                      multipleMatches: { type: boolean }
+                      documentId: { type: string }
+                      contractId: { type: [string, "null"] }
+                      sealedAt: { type: string, format: date-time }
+                      reason: { type: string }
+        "400":
+          $ref: "#/components/responses/Problem"
+          description: "INVALID_HASH"
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    CreateSigningSession:
+      type: object
+      required: [contractId]
+      properties:
+        contractId: { type: string }
+        documentId: { type: string }
+        digitalSignatureRequired: { type: boolean }
+        signers:
+          type: array
+          items:
+            type: object
+            required: [signerUserId]
+            properties:
+              stepNo: { type: integer, minimum: 1 }
+              signerUserId: { type: string }
+              signerName: { type: string }
+              party: { type: string, enum: [BUYER, SUPPLIER] }
+              organizationId: { type: string }
+    SignStep:
+      type: object
+      required: [method]
+      properties:
+        method:
+          type: string
+          enum: [USB_TOKEN, VNPT_SMARTCA, VIETTEL_MYSIGN, IMAGE]
+        deviceApproval:
+          {
+            type: boolean,
+            description: "Wait for simulated device confirmation for a mobile method",
+          }
+        documentSha256:
+          type: string
+    CreateVerification:
+      type: object
+      properties:
+        documentId: { type: string }
+        signingSessionId: { type: string }
+        evidenceId: { type: string }
+        kind:
+          type: string
+          enum: [SIGNATURE, CERTIFICATE, INVOICE, DOCUMENT]
+  responses:
+    Problem:
+      description: RFC 9457 error response
+      content:
+        application/problem+json:
+          schema:
+            type: object
+            properties:
+              type: { type: string }
+              title: { type: string }
+              status: { type: integer }
+              detail: { type: string }
+              code: { type: string }
+              traceId: { type: string }
+              requestId: { type: string }
