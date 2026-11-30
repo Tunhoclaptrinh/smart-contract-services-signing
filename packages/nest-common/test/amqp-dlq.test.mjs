@@ -2,7 +2,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import amqp from "amqplib";
-import { AmqpBus, MAX_ATTEMPTS, newEvent } from "../dist/index.js";
+import {
+  AmqpBus,
+  MAX_ATTEMPTS,
+  isEventEnvelope,
+  newEvent,
+} from "../dist/index.js";
 
 const BUS_URL = process.env.BUS_URL;
 
@@ -24,7 +29,7 @@ test(
     const suffix = `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
     const queue = `ci.dlq.test.${suffix}`;
     const otherQueue = `ci.dlq.other.${suffix}`;
-    const eventType = `ci.dlq_${suffix.replace(/-/g, "_")}`;
+    const eventType = "ci.dlq_probe";
     const bus = new AmqpBus(BUS_URL);
     let shouldFail = true;
     let attemptsSeen = 0;
@@ -49,6 +54,7 @@ test(
         subject: { resource: "test", id: suffix },
         data: { probe: true },
       });
+      assert.ok(isEventEnvelope(ev));
       await bus.publish(ev);
 
       const parked = await waitFor(async () => {
