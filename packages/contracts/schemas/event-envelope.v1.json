@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "scw:event-envelope:v1",
-  "title": "Event envelope v1 (draft: TV6 and the team lead settle it by 28/11)",
-  "description": "Every event between services travels in this envelope. Consumers deduplicate by id; audit stores every type without knowing it.",
+  "title": "Event envelope v1",
+  "description": "Every event between services travels in this envelope. Consumers deduplicate by id; audit stores every type without knowing it. When an event triggers user notifications, data carries recipientIds: string[] (user IDs), decided by the producing service.",
   "type": "object",
   "required": [
     "id",
@@ -68,7 +68,14 @@
     },
     "data": {
       "type": "object",
-      "description": "Type-specific body (events.json lists each type)"
+      "description": "Type-specific body (events.json lists each type). Events that trigger notifications include recipientIds: string[] (user IDs chosen by the producing service).",
+      "properties": {
+        "recipientIds": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "description": "User IDs to notify, decided by the producing service."
+        }
+      }
     }
   }
 }

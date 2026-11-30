@@ -1,0 +1,82 @@
+{
+  "rabbit_version": "3.13.0",
+  "users": [
+    {
+      "name": "scw",
+      "password_hash": "c2N3IVF5cuV2I1z1T3NxkcQTEg1b/LSb2YDTUhvVIGwnp5sU",
+      "hashing_algorithm": "rabbit_password_hashing_sha256",
+      "tags": ["administrator"]
+    }
+  ],
+  "vhosts": [
+    {
+      "name": "/"
+    }
+  ],
+  "permissions": [
+    {
+      "user": "scw",
+      "vhost": "/",
+      "configure": ".*",
+      "write": ".*",
+      "read": ".*"
+    }
+  ],
+  "exchanges": [
+    {
+      "name": "scw.events",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "scw.dlx",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    {
+      "name": "audit.all.dlq",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "audit.all",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "scw.dlx",
+        "x-dead-letter-routing-key": "audit.all"
+      }
+    }
+  ],
+  "bindings": [
+    {
+      "source": "scw.events",
+      "vhost": "/",
+      "destination": "audit.all",
+      "destination_type": "queue",
+      "routing_key": "#",
+      "arguments": {}
+    },
+    {
+      "source": "scw.dlx",
+      "vhost": "/",
+      "destination": "audit.all.dlq",
+      "destination_type": "queue",
+      "routing_key": "audit.all",
+      "arguments": {}
+    }
+  ]
+}

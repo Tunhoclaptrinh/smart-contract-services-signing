@@ -13,7 +13,10 @@ import { execFileSync } from "node:child_process";
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 const tryGit = (...args) => {
   try {
-    return git(...args);
+    return execFileSync("git", args, {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    }).trim();
   } catch {
     return null;
   }
@@ -28,6 +31,10 @@ if (event === "push" && ["main", "base"].includes(head)) {
   console.log(`docs check skipped: direct push to ${head}`);
   process.exit(0);
 }
+if (head === "core/sync-base") {
+  console.log(`docs check skipped: ${head} is base sync work`);
+  process.exit(0);
+}
 const baseWork = head === "base" || head.startsWith("core/");
 const target = process.env.GITHUB_BASE_REF || (baseWork ? "base" : "main");
 if (head === target) {
@@ -37,6 +44,13 @@ if (head === target) {
 tryGit("fetch", "--quiet", "origin", `${target}:refs/remotes/origin/${target}`);
 const mergeBase = tryGit("merge-base", "HEAD", `origin/${target}`);
 if (!mergeBase) {
+  if (
+    target === "base" &&
+    !tryGit("rev-parse", "--verify", `refs/remotes/origin/${target}`)
+  ) {
+    console.log(`docs check skipped: no origin/${target} in this repository`);
+    process.exit(0);
+  }
   console.error(
     `docs check: no common history with origin/${target} (shallow clone? use fetch-depth: 0)`,
   );

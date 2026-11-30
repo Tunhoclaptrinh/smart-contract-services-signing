@@ -3,7 +3,7 @@ import { auditContext } from "./audit-events";
 import type { Actor } from "./types";
 
 /**
- * Events between services (draft v1; packages/contracts/schemas/event-envelope.v1.json is the
+ * Events between services (v1; packages/contracts/schemas/event-envelope.v1.json is the
  * contract, packages/contracts/events.json the catalogue). Consumers deduplicate by `id`.
  */
 export type ServiceName =
@@ -14,6 +14,37 @@ export type ServiceName =
   | "decision"
   | "payment"
   | "audit";
+
+/** Event `data` shape for events that notify specific users in audit. */
+export type NotifyData<T extends object = Record<string, unknown>> = T & {
+  recipientIds: string[];
+};
+
+/** Attaches deduplicated non-empty user IDs as `recipientIds` for notification-triggering events. */
+export function notifyData<T extends object = Record<string, unknown>>(
+  recipientIds: readonly string[],
+  rest: T = {} as T,
+): NotifyData<T> {
+  const unique = [
+    ...new Set(recipientIds.map((id) => id.trim()).filter(Boolean)),
+  ];
+  if (!unique.length)
+    throw new Error("notifyData requires at least one recipientId");
+  return { ...rest, recipientIds: unique };
+}
+
+/** Type guard checking whether an event's `data` carries a non-empty `recipientIds` array. */
+export function hasRecipientIds(
+  data: unknown,
+): data is NotifyData<Record<string, unknown>> {
+  if (!data || typeof data !== "object") return false;
+  const ids = (data as { recipientIds?: unknown }).recipientIds;
+  return (
+    Array.isArray(ids) &&
+    ids.length > 0 &&
+    ids.every((id) => typeof id === "string" && id.trim().length > 0)
+  );
+}
 
 export interface EventEnvelope<T extends object = Record<string, unknown>> {
   id: string;

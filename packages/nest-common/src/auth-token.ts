@@ -112,32 +112,41 @@ function loadStaticKeys() {
 }
 
 let jwksFetched = 0;
+let jwksInFlight: Promise<void> | undefined;
 /**
  * Fetches JWKS_URL (identity's keys) when a token names a key we do not have, at most every 30
- * seconds, so a rotated key is picked up without a restart.
+ * seconds, so a rotated key is picked up without a restart. Concurrent callers share the
+ * in-flight fetch so none fail while the first request is still loading the key.
  */
 export async function refreshJwks(force = false) {
   const url = process.env.JWKS_URL;
-  if (!url || (!force && Date.now() - jwksFetched < 30_000)) return;
+  if (!url) return;
+  if (jwksInFlight) return jwksInFlight;
+  if (!force && Date.now() - jwksFetched < 30_000) return;
   jwksFetched = Date.now();
-  try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(2000) });
-    if (!res.ok) return;
-    const body = (await res.json()) as {
-      keys?: JsonWebKey[];
-      data?: { keys?: JsonWebKey[] };
-    };
-    for (const jwk of body.keys ?? body.data?.keys ?? [])
-      if (jwk.kty === "RSA")
-        addPublicKey(
-          createPublicKey({ key: jwk, format: "jwk" }),
-          typeof (jwk as { kid?: unknown }).kid === "string"
-            ? (jwk as { kid: string }).kid
-            : undefined,
-        );
-  } catch {
-    // Identity unreachable: keep the keys we have; unknown tokens fail as INVALID_SESSION.
-  }
+  jwksInFlight = (async () => {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(2000) });
+      if (!res.ok) return;
+      const body = (await res.json()) as {
+        keys?: JsonWebKey[];
+        data?: { keys?: JsonWebKey[] };
+      };
+      for (const jwk of body.keys ?? body.data?.keys ?? [])
+        if (jwk.kty === "RSA")
+          addPublicKey(
+            createPublicKey({ key: jwk, format: "jwk" }),
+            typeof (jwk as { kid?: unknown }).kid === "string"
+              ? (jwk as { kid: string }).kid
+              : undefined,
+          );
+    } catch {
+      // Identity unreachable: keep the keys we have; unknown tokens fail as INVALID_SESSION.
+    } finally {
+      jwksInFlight = undefined;
+    }
+  })();
+  return jwksInFlight;
 }
 
 /** The JWKS identity publishes. */

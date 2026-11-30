@@ -1,114 +1,180 @@
 {
-  "$comment": "Event catalogue (draft). Producer, consumers, the data each type carries, the consumer's idempotency key. Add a type here in the PR that first publishes it; audit stores every type.",
+  "$comment": "Event catalogue v1. Producer, consumers, meaning, the data fields each type carries, and whether data carries recipientIds for user notifications. Add or update entries here when a producer changes an event.",
   "events": [
     {
       "type": "contract.review_requested",
       "producer": "contract",
       "consumers": ["audit"],
-      "data": ["contractId", "partyId"]
+      "status": "implemented",
+      "meaning": "Buyer submitted a contract draft for supplier review (DRAFT or CHANGES_REQUESTED -> IN_REVIEW).",
+      "data": ["contractId", "partyId", "recipientIds"],
+      "recipientIds": true
     },
     {
       "type": "contract.agreed",
       "producer": "contract",
       "consumers": ["audit"],
-      "data": ["contractId"]
+      "status": "implemented",
+      "meaning": "Both buyer and supplier confirmed the same draft version (IN_REVIEW -> AGREED).",
+      "data": ["contractId", "recipientIds"],
+      "recipientIds": true
     },
     {
       "type": "signing.step_ready",
       "producer": "signing",
       "consumers": ["audit"],
-      "data": ["sessionId", "step", "signerId"]
+      "status": "implemented",
+      "meaning": "A sequential signing turn is open for the assigned signer.",
+      "data": ["sessionId", "step", "signerId", "recipientIds"],
+      "recipientIds": true
     },
     {
       "type": "contract.activated",
       "producer": "signing",
       "consumers": ["execution", "audit"],
-      "data": ["package (schemas/contract-package.v1.json)"]
+      "status": "implemented",
+      "meaning": "All signers completed signing, the PDF is sealed, and the signed ContractPackageV1 is ready for execution.",
+      "data": ["package (schemas/contract-package.v1.json)", "recipientIds"],
+      "recipientIds": true
     },
     {
       "type": "verification.requested",
       "producer": "execution",
       "consumers": ["signing"],
-      "data": ["evidenceId", "documentId", "kind"]
+      "status": "planned",
+      "meaning": "Execution requests asynchronous signature, certificate, or e-invoice verification for submitted evidence.",
+      "data": ["evidenceId", "documentId", "kind"],
+      "recipientIds": false
     },
     {
       "type": "evidence.verified",
       "producer": "signing",
       "consumers": ["execution", "audit"],
-      "data": ["evidenceId", "verificationId"]
+      "status": "implemented",
+      "meaning": "Asynchronous verification of a document or evidence succeeded with stored long-term proof.",
+      "data": ["evidenceId", "verificationId", "recipientIds"],
+      "recipientIds": true
     },
     {
       "type": "evidence.rejected",
       "producer": "signing",
       "consumers": ["execution", "audit"],
-      "data": ["evidenceId", "verificationId", "reason"]
+      "status": "implemented",
+      "meaning": "Asynchronous verification failed (invalid signature, revoked certificate, or missing e-invoice).",
+      "data": ["evidenceId", "verificationId", "reason", "recipientIds"],
+      "recipientIds": true
     },
     {
       "type": "evidence.submitted",
       "producer": "execution",
       "consumers": ["audit"],
-      "data": ["milestoneId", "evidenceId", "eventType"]
+      "status": "planned",
+      "meaning": "Supplier or buyer submitted evidence for a milestone.",
+      "data": ["milestoneId", "evidenceId", "eventType"],
+      "recipientIds": false
     },
     {
       "type": "approval.recorded",
       "producer": "execution",
       "consumers": ["audit"],
-      "data": ["milestoneId", "role"]
+      "status": "planned",
+      "meaning": "An authorized approver recorded a milestone approval.",
+      "data": ["milestoneId", "role"],
+      "recipientIds": false
     },
     {
       "type": "dispute.opened",
       "producer": "execution",
       "consumers": ["audit"],
-      "data": ["milestoneId", "disputeId"]
+      "status": "planned",
+      "meaning": "A party opened a dispute on a milestone.",
+      "data": ["milestoneId", "disputeId", "recipientIds"],
+      "recipientIds": true
     },
     {
       "type": "dispute.resolved",
       "producer": "execution",
       "consumers": ["audit"],
-      "data": ["milestoneId", "disputeId"]
+      "status": "planned",
+      "meaning": "A buyer resolved an open milestone dispute.",
+      "data": ["milestoneId", "disputeId", "recipientIds"],
+      "recipientIds": true
     },
     {
       "type": "decision.made",
       "producer": "decision",
       "consumers": ["execution", "audit"],
+      "status": "planned",
+      "meaning": "Decision engine evaluated a milestone and emitted RELEASE, HOLD, PENALTY, or REJECT.",
       "data": [
         "milestoneId",
         "evaluationId",
         "decision",
         "payableVnd",
         "penaltyVnd",
-        "ruleSetVersion"
-      ]
+        "ruleSetVersion",
+        "recipientIds"
+      ],
+      "recipientIds": true
     },
     {
       "type": "rule_set.published",
       "producer": "decision",
       "consumers": ["execution"],
-      "data": ["ruleSetId", "version"]
+      "status": "planned",
+      "meaning": "A new payment rule-set version was published, triggering batch milestone re-evaluation.",
+      "data": ["ruleSetId", "version"],
+      "recipientIds": false
     },
     {
       "type": "payment.order_created",
       "producer": "payment",
       "consumers": ["audit"],
-      "data": ["orderId", "milestoneId", "amountVnd"]
+      "status": "planned",
+      "meaning": "A payment order was created for an eligible milestone.",
+      "data": ["orderId", "milestoneId", "amountVnd"],
+      "recipientIds": false
     },
     {
       "type": "payment.settled",
       "producer": "payment",
       "consumers": ["execution", "audit"],
-      "data": ["orderId", "milestoneId", "amountVnd"]
+      "status": "planned",
+      "meaning": "The bank settled a payment order.",
+      "data": ["orderId", "milestoneId", "amountVnd", "recipientIds"],
+      "recipientIds": true
     },
     {
       "type": "payment.failed",
       "producer": "payment",
       "consumers": ["execution", "audit"],
-      "data": ["orderId", "milestoneId", "reason"]
+      "status": "planned",
+      "meaning": "A payment order failed after bank dispatch or reconciliation.",
+      "data": ["orderId", "milestoneId", "reason", "recipientIds"],
+      "recipientIds": true
     },
     {
       "type": "audit.entry",
       "producer": "every service (outbox)",
       "consumers": ["audit"],
-      "data": ["the audit record written with the change"]
+      "status": "implemented",
+      "meaning": "Sealed hash-chain audit record relayed from each service's outbox for centralized verification.",
+      "data": [
+        "id",
+        "seq",
+        "hash",
+        "prevHash",
+        "action",
+        "resource",
+        "recordId",
+        "organizationId",
+        "actor",
+        "requestId",
+        "createdAt",
+        "updatedAt",
+        "version"
+      ],
+      "recipientIds": false
     }
   ]
 }
