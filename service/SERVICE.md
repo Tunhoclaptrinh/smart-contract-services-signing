@@ -106,3 +106,4 @@ Sửa và gửi lại yêu cầu PDF chính có SHA-256 khác với bản đang 
 - `VERIFICATION_FIXTURES_JSON` là bộ kết quả mô phỏng có khóa SHA-256, phục vụ kiểm thử chữ ký sai, hết hạn, thu hồi, dấu thời gian không hợp lệ và hóa đơn không tìm thấy. Khi thiếu bằng chứng xác minh, yêu cầu kiểm chữ ký/chứng thư/hóa đơn bị từ chối theo kết quả nghiệp vụ. Kết quả demo được đánh dấu `SIMULATED`. Kiểm toàn vẹn tệp được đánh dấu `CONTENT_ONLY`.
 - Bộ test HTTP chạy với TV2 và nhà ký mô phỏng. Chạy `pnpm test` để kiểm F3, khôi phục S1 sau khi dừng tiến trình, đối soát nhà ký và ca proof dùng khóa lạ.
 - Khi triển khai nhiều tiến trình signing, các tiến trình dùng chung kho khóa người ký đáng tin cậy để kiểm lại proof nhất quán.
+- Tra cứu công khai kiểm cả proof của các lượt ký. Nếu tệp còn nguyên vẹn nhưng proof dùng khóa không tin cậy, kết quả là `INVALID` với lý do `INVALID_SIGNATURE_PROOF`.

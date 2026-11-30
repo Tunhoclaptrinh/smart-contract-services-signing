@@ -1,5 +1,10 @@
 # Changelog — signing
 
+## Xác minh
+
+- Xác minh bằng chứng và tra cứu công khai. Từ chối chữ ký bằng khóa lạ hoặc khi thiếu fingerprint CA.
+
+
 ## Tài liệu và ký
 
 - Lưu tài liệu, tạo PDF, ký theo thứ tự và khôi phục Saga S1. Kích hoạt hợp đồng và phát sự kiện sau lượt cuối.
