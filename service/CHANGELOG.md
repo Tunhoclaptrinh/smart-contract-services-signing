@@ -1,15 +1,36 @@
 # Changelog — signing
 
-## Xác minh
+## Rà soát TV3
 
-- Xác minh bằng chứng và tra cứu công khai. Từ chối chữ ký bằng khóa lạ hoặc khi thiếu fingerprint CA.
+- Bắt buộc đối chiếu khóa người ký hoặc fingerprint CA tin cậy khi hoàn tất lượt ký, xác minh bằng chứng và tra cứu công khai.
+- Lưu hồ sơ khôi phục S1 trước khi khoá hợp đồng. Ghi nhận khoá tệp và hoàn tất phiên theo giao dịch để có thể khôi phục khi service dừng.
+- Tra cứu SHA-256 báo nhiều bản khớp khi nội dung thuộc nhiều văn bản đã niêm phong.
+- Mock TV2 đối soát và bù trừ theo mã saga. Thêm kiểm thử dừng tiến trình ngay sau khi TV2 nhận yêu cầu khoá.
 
+## TV3 — Chuẩn bị, ký và xác minh
 
-## Tài liệu và ký
+- Lượt bị từ chối chuyển phiên sang Yêu cầu sửa lại và vô hiệu chữ ký của phiên. Muốn ký lại phải gửi PDF đã sửa để bắt đầu phiên mới.
 
-- Lưu tài liệu, tạo PDF, ký theo thứ tự và khôi phục Saga S1. Kích hoạt hợp đồng và phát sự kiện sau lượt cuối.
-- Đối chiếu khóa người ký hoặc fingerprint CA khi hoàn tất lượt ký.
+- Thêm Sửa và gửi lại sau khi có lượt bị từ chối, giữ người ký và vị trí trong phiên mới và lưu lịch sử phiên cũ.
 
+- Cho người đang đến lượt từ chối ký trên web với lý do bắt buộc, đóng yêu cầu đang chờ và giữ lượt để có thể ký lại.
 
-Thay đổi của service này; mới nhất ở trên. `CHANGELOG.md` ở gốc repo là của phần nền (kéo từ repo
-cha), không ghi vào đó để khỏi xung đột khi đồng bộ.
+- Dựng PDF tiếng Việt từ snapshot, lưu vị trí ký và đưa vị trí vào payload chữ ký.
+- Thêm xác nhận thiết bị mô phỏng và phục hồi giao dịch khi simulator khởi động lại.
+- Niêm phong trước khi kích hoạt và lưu yêu cầu S2 để thử lại. Chỉ công bố phiên sau khi kích hoạt thành công.
+- Nhận yêu cầu xác minh từ RabbitMQ, phân biệt kết quả kiểm toàn vẹn và kiểm chứng từ mô phỏng.
+
+## 2026-11-28
+
+- Thêm hợp đồng FAKE-C-004 với PDF tiếng Việt có nội dung đầy đủ để đọc trước khi ký; script seed giữ nguyên các mẫu đã tồn tại.
+- Giới hạn đọc và tải tài liệu theo quyền trong ma trận nền, tổ chức và người được gán ký.
+- Lưu trạng thái mock TV2 trên volume để giữ tiến trình ký qua restart.
+
+- Thêm GET /signing-sessions trả danh sách được giới hạn theo tổ chức/người ký cho trang chủ.
+- Thêm seed-demo.mjs tạo ba hợp đồng mẫu có PDF qua API, chạy lại không tạo phiên trùng; mock TV2 hỗ trợ profile Docker và ba mã hợp đồng.
+
+- Sửa audit theo giao diện Repository, bổ sung DTO và phân quyền các API TV3.
+- Sửa đường dẫn simulator và xác minh Ed25519 từ xa, kiểm toàn vẹn khi hoàn tất và tra cứu công khai.
+- Bổ sung trạng thái chờ bù trừ S1 và tiếp tục job xác minh còn pending.
+- Thêm kiểm thử provider outage/recovery, proof bị sửa, API đọc sai ID và mock TV2 để thử độc lập.
+- Tách gói hợp đồng và PDF giả vào cấu hình mô phỏng.

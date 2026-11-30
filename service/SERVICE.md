@@ -107,3 +107,4 @@ Sửa và gửi lại yêu cầu PDF chính có SHA-256 khác với bản đang 
 - Bộ test HTTP chạy với TV2 và nhà ký mô phỏng. Chạy `pnpm test` để kiểm F3, khôi phục S1 sau khi dừng tiến trình, đối soát nhà ký và ca proof dùng khóa lạ.
 - Khi triển khai nhiều tiến trình signing, các tiến trình dùng chung kho khóa người ký đáng tin cậy để kiểm lại proof nhất quán.
 - Tra cứu công khai kiểm cả proof của các lượt ký. Nếu tệp còn nguyên vẹn nhưng proof dùng khóa không tin cậy, kết quả là `INVALID` với lý do `INVALID_SIGNATURE_PROOF`.
+- Sau khi build, có thể chạy simulator riêng bằng `node service/dist/simulator/main.js` ở thư mục gốc repo. Bộ test tạo khóa Ed25519 tạm và dùng cùng khóa khi khởi động lại simulator.
