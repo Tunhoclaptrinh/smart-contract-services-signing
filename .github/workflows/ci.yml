@@ -100,6 +100,13 @@ jobs:
         working-directory: btl-backend
         run: docker compose up --build --wait --wait-timeout 240
       - if: steps.has.outputs.compose == 'true'
+        name: Verify pre-declared audit.all queue exists in RabbitMQ
+        run: |
+          curl -sf -u scw:scw-dev http://127.0.0.1:15672/api/queues/%2F/audit.all | node -e '
+            const q = JSON.parse(require("fs").readFileSync(0, "utf8"));
+            if (q.name !== "audit.all" || !q.durable) process.exit(1);
+            console.log("audit.all ready:", q.name, "arguments=", JSON.stringify(q.arguments));'
+      - if: steps.has.outputs.compose == 'true'
         name: Listen on the event bus (a test queue bound to every event)
         run: |
           api=http://127.0.0.1:15672/api; auth=scw:scw-dev
@@ -125,6 +132,21 @@ jobs:
             const logins = events.filter((e) => e.type === "audit.entry" && e.source === "identity" && e.data.action === "LOGIN");
             console.log(`${events.length} events on the bus, ${logins.length} sign-ins from identity`);
             if (!logins.length) process.exit(1);'
+      - if: steps.has.outputs.compose == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: btl-backend/.nvmrc
+      - if: steps.has.outputs.compose == 'true'
+        name: RabbitMQ DLQ listDead and replayDead integration test
+        working-directory: btl-backend
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm --filter @sc/nest-common build
+          docker run --rm --network smart-contract_backend \
+            -e BUS_URL=amqp://scw:scw-dev@rabbitmq:5672 \
+            -v "$PWD:/work" -w /work node:24-bookworm-slim \
+            node --test packages/nest-common/test/amqp-dlq.test.mjs
       - if: failure() && steps.has.outputs.compose == 'true'
         working-directory: btl-backend
         run: docker compose logs --no-color | tail -200

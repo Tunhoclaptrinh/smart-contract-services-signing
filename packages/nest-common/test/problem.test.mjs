@@ -9,6 +9,7 @@ import {
   BaseService,
   Repository,
   ValidationProblem,
+  draftProblems,
   flattenValidationErrors,
   problemBody,
   toFieldIssue,
@@ -138,4 +139,28 @@ test("import refuses the file with every problem and its row", async () => {
     },
   );
   assert.equal((await repo.list("organizations")).length, 0);
+});
+
+test("draftProblems enforces legal penalty cap with PENALTY_CAP_EXCEEDS_LEGAL_LIMIT", () => {
+  const valid = draftProblems({
+    title: "Service Contract",
+    valueMillion: "100",
+    startDate: "2026-01-01",
+    endDate: "2026-12-31",
+    graceDays: 3,
+    penaltyRatePct: "0.5",
+    maxPenaltyPct: "8",
+  });
+  assert.deepEqual(valid, {});
+
+  const invalid = draftProblems({
+    title: "Service Contract",
+    valueMillion: "100",
+    startDate: "2026-01-01",
+    endDate: "2026-12-31",
+    graceDays: 3,
+    penaltyRatePct: "0.5",
+    maxPenaltyPct: "8.01",
+  });
+  assert.equal(invalid.maxPenaltyPct, "PENALTY_CAP_EXCEEDS_LEGAL_LIMIT");
 });

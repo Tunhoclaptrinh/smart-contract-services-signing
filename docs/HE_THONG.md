@@ -96,6 +96,32 @@ Trạng thái hợp đồng: `DRAFT → IN_REVIEW → AGREED → SIGNING → ACT
 trả 409 `INVALID_TRANSITION`. Luật, số tiền, mã trạng thái: `../codecash/docs/NGHIEP_VU.md` (mục 14
 là từ điển trạng thái); câu chuyện đầu–cuối: `../codecash/docs/33_LUONG_NGHIEP_VU_DAU_CUOI.md`.
 
+### 4.2. Sơ đồ sự kiện qua RabbitMQ
+
+Mọi sự kiện dùng phong bì v1 (`packages/contracts/schemas/event-envelope.v1.json`), phát từ outbox lên topic exchange `scw.events` và định tuyến theo `type`. Sự kiện cần gửi thông báo mang `data.recipientIds: string[]` do service phát quyết định (`notifyData` trong chassis); danh mục đầy đủ ở `packages/contracts/events.json`.
+
+```mermaid
+flowchart LR
+  idn["identity"] & ctr["contract"] & sig["signing"] & exe["execution"] & pay["payment"] -->|"audit.entry"| ex["Exchange scw.events (topic)"]
+  ctr -->|"contract.review_requested, contract.agreed (recipientIds)"| ex
+  sig -->|"signing.step_ready, contract.activated, evidence.verified/rejected (recipientIds)"| ex
+  exe -->|"verification.requested; evidence.*, approval.*, dispute.*"| ex
+  dec["decision"] -->|"decision.made, rule_set.published"| ex
+  pay -->|"payment.order_created, payment.settled, payment.failed"| ex
+
+  ex -->|"# (mọi sự kiện)"| qaud["Queue audit.all"]
+  ex -->|"contract.activated, evidence.*, decision.made, payment.settled/failed, rule_set.published"| qexe["Queue execution.*"]
+  ex -->|"verification.requested"| qsig["Queue signing.verifications"]
+
+  qaud --> aud["audit (bản sao chuỗi băm + thông báo theo recipientIds)"]
+  qexe --> exe2["execution"]
+  qsig --> sig2["signing"]
+
+  qaud -. "lỗi sau 3 lần" .-> dlq1["audit.all.dlq"]
+  qexe -. "lỗi sau 3 lần" .-> dlq2["execution.*.dlq"]
+  qsig -. "lỗi sau 3 lần" .-> dlq3["signing.*.dlq"]
+```
+
 ## 5. Quy ước chung mọi service
 
 | Việc | Quy ước | Ở đâu |

@@ -138,11 +138,64 @@ test("a failing handler is retried, then parked; the queue keeps flowing", async
       handled.push(e.id);
     },
   });
-  await bus.publish(event("evidence.submitted", { bad: true }));
+  const bad = event("evidence.submitted", { bad: true });
+  await bus.publish(bad);
   await bus.deliverRaw("audit.all", { not: "an envelope" });
   const good = event("evidence.submitted", { ok: true });
   await bus.publish(good);
   assert.equal(attempts, MAX_ATTEMPTS);
   assert.equal((await bus.deadLetters("audit.all")).length, 2);
+  assert.deepEqual(await bus.listDead("audit.all", 1), [
+    {
+      id: bad.id,
+      type: "evidence.submitted",
+      lastError: "cannot store",
+      attempts: MAX_ATTEMPTS,
+    },
+  ]);
+  // listDead does not delete messages.
+  assert.equal((await bus.listDead("audit.all", 10)).length, 2);
   assert.deepEqual(handled, [good.id]);
+});
+
+test("replayDead sends the message back only to its original queue and removes it from DLQ", async () => {
+  const bus = new MemoryBus();
+  let shouldFail = true;
+  const auditHandled = [];
+  const otherHandled = [];
+  await bus.subscribe(
+    "audit.all",
+    ["evidence.submitted"],
+    async ({ event: e }) => {
+      if (shouldFail) throw new Error("temporary outage");
+      auditHandled.push(e.id);
+    },
+  );
+  await bus.subscribe(
+    "execution.evidence",
+    ["evidence.submitted"],
+    async ({ event: e }) => {
+      otherHandled.push(e.id);
+    },
+  );
+  const ev = event("evidence.submitted", { ok: true });
+  await bus.publish(ev);
+  assert.deepEqual(auditHandled, []);
+  assert.deepEqual(otherHandled, [ev.id]);
+  assert.deepEqual(await bus.listDead("audit.all"), [
+    {
+      id: ev.id,
+      type: "evidence.submitted",
+      lastError: "temporary outage",
+      attempts: MAX_ATTEMPTS,
+    },
+  ]);
+
+  shouldFail = false;
+  assert.equal(await bus.replayDead("audit.all", "non-existent"), false);
+  assert.equal(await bus.replayDead("audit.all", ev.id), true);
+  assert.deepEqual(await bus.listDead("audit.all"), []);
+  assert.deepEqual(auditHandled, [ev.id]);
+  // Replaying audit.all must not re-deliver to execution.evidence.
+  assert.deepEqual(otherHandled, [ev.id]);
 });
