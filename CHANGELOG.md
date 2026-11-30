@@ -2,6 +2,7 @@
 
 Mỗi bước dựng phần nền ghi một mục; mới nhất ở trên.
 
+- **fix(scripts): skip docs check on core/sync-base or repos without origin/base** — `scripts/check-docs-updated.mjs` thoát `0` kèm lý do khi chạy trên nhánh `core/sync-base` hoặc khi repo không có `origin/base` (như các repo service khi push nhánh đồng bộ); thêm test tại `scripts/check-docs-updated.test.mjs`
 - **fix(nest-common): coalesce concurrent JWKS fetches on cold start** — `refreshJwks()` dùng chung một promise đang chạy (`jwksInFlight`) để các request đồng thời khi mới khởi động không nhận `401 INVALID_SESSION` trong lúc request đầu đang tải JWKS; cập nhật test `auth-token.test.mjs` và `MODULES.md`
 - **ci(stack): run MS-R8 fault experiments and upload JSON results** — job `stack` chạy `docs/thi-nghiem/run.sh` (khi có trên `main`), in và lưu artifact `fault-experiment-results`
 - **feat(nest-common)!: rename draft penalty cap error code to PENALTY_CAP_EXCEEDS_LEGAL_LIMIT** — **BREAKING CHANGE (thay đổi phá vỡ tương thích)**: `draftProblems()` trong `field-validation.ts` trả `PENALTY_CAP_EXCEEDS_LEGAL_LIMIT` thay `PENALTY_OVER_LEGAL_CAP` theo bộ mã lỗi mới trong `docs/PHAN_TICH_THIET_KE.md` (cùng `PAYMENT_SPLIT_INVALID`, `MILESTONE_DATES_INVALID`); cập nhật test và `MODULES.md`

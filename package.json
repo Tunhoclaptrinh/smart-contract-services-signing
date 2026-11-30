@@ -9,7 +9,7 @@
     "lint": "eslint --max-warnings 0 --no-error-on-unmatched-pattern packages service gateway",
     "format": "prettier --write --no-error-on-unmatched-pattern packages service gateway",
     "format:check": "prettier --check --no-error-on-unmatched-pattern packages service gateway",
-    "test": "pnpm build && node --test packages/nest-common/test/*.test.mjs && pnpm --filter \"{./service}\" --filter \"{./gateway}\" --if-present test && node scripts/smoke-service.mjs",
+    "test": "pnpm build && node --test packages/nest-common/test/*.test.mjs scripts/*.test.mjs && pnpm --filter \"{./service}\" --filter \"{./gateway}\" --if-present test && node scripts/smoke-service.mjs",
     "check:base": "node scripts/check-base-untouched.mjs",
     "infra:up": "docker compose -f infra/compose.yaml up -d --wait",
     "infra:up:pg": "docker compose -f infra/compose.yaml --profile postgres up -d --wait postgres",
