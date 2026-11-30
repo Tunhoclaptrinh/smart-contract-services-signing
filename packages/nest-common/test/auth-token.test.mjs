@@ -107,3 +107,40 @@ test("an unknown key id makes the verifier fetch JWKS_URL", async () => {
     server.close();
   }
 });
+
+test("concurrent callers share one in-flight JWKS fetch without failing", async () => {
+  const { privateKey, publicKey } = generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+  });
+  const jwk = { ...publicKey.export({ format: "jwk" }), kid: "concurrent-kid" };
+  let fetches = 0;
+  const server = createServer((_req, res) => {
+    fetches++;
+    setTimeout(() => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ success: true, data: { keys: [jwk] } }));
+    }, 30);
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  process.env.JWKS_URL = `http://127.0.0.1:${server.address().port}/jwks`;
+  const token = jwt.sign({ role: "AUDITOR", org: "OPS" }, privateKey, {
+    algorithm: "RS256",
+    keyid: "concurrent-kid",
+    subject: "u3",
+    issuer: "sc-identity",
+    audience: "sc-web",
+  });
+  try {
+    const results = await Promise.all([
+      refreshJwks(true).then(() => verifyActorTokenAsync(token)),
+      verifyActorTokenAsync(token),
+      verifyActorTokenAsync(token),
+    ]);
+    assert.equal(fetches, 1);
+    for (const r of results) assert.equal(r.actor.id, "u3");
+  } finally {
+    delete process.env.JWKS_URL;
+    server.closeAllConnections();
+    server.close();
+  }
+});
