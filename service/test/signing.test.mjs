@@ -1,17 +1,27 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { createHash } from "node:crypto";
+import { createHash, generateKeyPairSync } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { signActorToken } from "../../packages/nest-common/dist/index.js";
+import { can, signActorToken } from "../../packages/nest-common/dist/index.js";
 import { evidenceFixtures, evidenceSamples } from "./verification-fixtures.mjs";
 
 const dataDir = mkdtempSync(join(tmpdir(), "signing-test-"));
 const trustDir = mkdtempSync(join(tmpdir(), "signing-trust-"));
+const simulatorKey = generateKeyPairSync("ed25519");
+const simulatorKeyFile = join(trustDir, "simulator.pem");
+const simulatorFingerprint = createHash("sha256")
+  .update(simulatorKey.publicKey.export({ format: "pem", type: "spki" }))
+  .digest("hex");
+writeFileSync(
+  simulatorKeyFile,
+  simulatorKey.privateKey.export({ format: "pem", type: "pkcs8" }),
+  { mode: 0o600 },
+);
 
 // Mock contract service to verify S1 lock, S1 reverse compensation, and S2 activation.
 const contractStates = new Map([
@@ -215,6 +225,7 @@ test.before(async () => {
     env: {
       ...process.env,
       SIGNER_PORT: String(simPort),
+      SIMULATOR_PRIVATE_KEY_FILE: simulatorKeyFile,
       SIMULATOR_MODE: "sync",
     },
     stdio: "ignore",
@@ -232,6 +243,7 @@ test.before(async () => {
       API_PORT: String(signingPort),
       CONTRACT_URL: `http://127.0.0.1:${contractPort}`,
       SIGNER_URL: `http://127.0.0.1:${simPort}`,
+      SIGNER_KEY_FINGERPRINT: simulatorFingerprint,
       RECONCILE_INTERVAL_MS: "500",
       VERIFICATION_FIXTURES_JSON: JSON.stringify(evidenceFixtures),
       SIGNING_VERIFY_SIMULATED_SESSIONS: "1",
@@ -554,11 +566,30 @@ test("BR-A09, BR-A10, Idempotency-Key, S2 activation, verifications, and public 
   const supplierDocument = await fetch(`${base}/documents/${doc.id}/content`, {
     headers: { authorization: `Bearer ${supplierTok}` },
   });
-  assert.equal(supplierDocument.status, 200);
-  assert.deepEqual(Buffer.from(await supplierDocument.arrayBuffer()), pdfBytes);
+  if (can("SUPPLIER", "documents:download")) {
+    assert.equal(supplierDocument.status, 200);
+    assert.deepEqual(
+      Buffer.from(await supplierDocument.arrayBuffer()),
+      pdfBytes,
+    );
+  } else {
+    assert.equal(supplierDocument.status, 403);
+    assert.equal((await supplierDocument.json()).code, "PERMISSION_DENIED");
+  }
+  const assignedReader = tokenFor(
+    "u-supplier",
+    "CONTRACT_OWNER",
+    "ORG-SUPPLIER",
+  );
+  const assignedDocument = await signingRequest(
+    `/documents/${doc.id}/content`,
+    assignedReader,
+  );
+  assert.equal(assignedDocument.status, 200);
+  assert.deepEqual(Buffer.from(await assignedDocument.arrayBuffer()), pdfBytes);
   const foreignDocument = await fetch(`${base}/documents/${doc.id}/content`, {
     headers: {
-      authorization: `Bearer ${tokenFor("u-foreign-supplier", "SUPPLIER", "ORG-OTHER")}`,
+      authorization: `Bearer ${tokenFor("u-foreign-supplier", "CONTRACT_OWNER", "ORG-OTHER")}`,
     },
   });
   assert.equal(foreignDocument.status, 403);
@@ -753,7 +784,7 @@ test("BR-A09, BR-A10, Idempotency-Key, S2 activation, verifications, and public 
 
   const certificate = await signingRequest(
     "/verifications",
-    supplierTok,
+    assignedReader,
     "POST",
     {
       documentId: doc.id,
@@ -764,7 +795,10 @@ test("BR-A09, BR-A10, Idempotency-Key, S2 activation, verifications, and public 
   const { data: certificateJob } = await certificate.json();
   const certificateEvidence = await waitForSigningState(async () => {
     const { data } = await (
-      await signingRequest(`/verifications/${certificateJob.id}`, supplierTok)
+      await signingRequest(
+        `/verifications/${certificateJob.id}`,
+        assignedReader,
+      )
     ).json();
     return data.status !== "VERIFYING" && data;
   });
@@ -860,6 +894,7 @@ test("provider outage returns 202 and reconciliation completes after restart", a
     env: {
       ...process.env,
       SIGNER_PORT: String(simPort),
+      SIMULATOR_PRIVATE_KEY_FILE: simulatorKeyFile,
       SIMULATOR_MODE: "sync",
     },
     stdio: "ignore",
@@ -895,6 +930,7 @@ test("a simulator slower than the three-second timeout returns 202", async () =>
       env: {
         ...process.env,
         SIGNER_PORT: String(simPort),
+        SIMULATOR_PRIVATE_KEY_FILE: simulatorKeyFile,
         SIMULATOR_MODE: "sync",
         SIMULATOR_DELAY_MS: String(delay),
       },

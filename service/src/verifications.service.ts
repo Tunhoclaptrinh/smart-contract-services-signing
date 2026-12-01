@@ -21,7 +21,7 @@ import {
   type EventEnvelope,
   type RecordEntity,
 } from "@sc/nest-common";
-import { verifyLocalProof } from "./crypto";
+import { verifySignerProof } from "./crypto";
 import { DocumentsService } from "./documents.service";
 import { SigningService, type SigningSessionRecord } from "./signing.service";
 
@@ -270,12 +270,7 @@ export class VerificationsService implements OnModuleInit, OnModuleDestroy {
         }
         for (const step of signaturesVoided ? [] : session.steps) {
           if (step.status === "SIGNED" && step.proof) {
-            const valid =
-              verifyLocalProof(step.proof) &&
-              step.proof.payload.sessionId === session.id &&
-              step.proof.payload.documentSha256 === session.documentSha256 &&
-              step.proof.payload.signerUserId === step.signerUserId &&
-              step.proof.payload.stepNo === step.stepNo;
+            const valid = this.validStepProof(session, step);
             signatures.push({
               stepNo: step.stepNo,
               signerUserId: step.signerUserId,
@@ -455,6 +450,21 @@ export class VerificationsService implements OnModuleInit, OnModuleDestroy {
     return found;
   }
 
+  private validStepProof(
+    session: SigningSessionRecord,
+    step: SigningSessionRecord["steps"][number],
+  ) {
+    const proof = step.proof;
+    return Boolean(
+      proof &&
+      proof.payload.sessionId === session.id &&
+      proof.payload.documentSha256 === session.documentSha256 &&
+      proof.payload.signerUserId === step.signerUserId &&
+      proof.payload.stepNo === step.stepNo &&
+      verifySignerProof(proof, step.signerUserId),
+    );
+  }
+
   async publicVerify(hash: string) {
     if (!hash || !/^[a-f0-9]{64}$/i.test(hash)) {
       throw new BadRequestException("INVALID_HASH");
@@ -462,21 +472,39 @@ export class VerificationsService implements OnModuleInit, OnModuleDestroy {
     const normalized = hash.toLowerCase();
     const documents = await this.documents.findBySealedHash(normalized);
     if (!documents.length) return { status: "UNKNOWN", sha256: normalized };
-    const completed = new Set(
-      (await this.repo.list("signing"))
+    const sessions = (await this.repo.list(
+      "signing",
+    )) as SigningSessionRecord[];
+    const completed = new Map(
+      sessions
         .filter((session) => session.status === "COMPLETED")
-        .map((session) => session.documentId),
+        .map((session) => [session.documentId, session]),
     );
-    const candidates = documents.filter((doc) => completed.has(doc.id));
+    const candidates = documents.flatMap((doc) => {
+      const session = completed.get(doc.id);
+      return session ? [{ doc, session }] : [];
+    });
     if (!candidates.length) {
       return { status: "UNKNOWN", sha256: normalized };
     }
     const valid = { status: "VALID", level: "SIMULATED", sha256: normalized };
-    let match: (typeof candidates)[number] | undefined;
-    for (const doc of candidates) {
+    let match: (typeof documents)[number] | undefined;
+    let invalidProof = false;
+    for (const { doc, session } of candidates) {
       try {
         await this.documents.readVerifiedContent(doc.id);
       } catch {
+        continue;
+      }
+      if (
+        session.documentSha256 !== normalized ||
+        !session.steps.length ||
+        !session.steps.every(
+          (step) =>
+            step.status === "SIGNED" && this.validStepProof(session, step),
+        )
+      ) {
+        invalidProof = true;
         continue;
       }
       if (match) return { ...valid, multipleMatches: true };
@@ -486,7 +514,7 @@ export class VerificationsService implements OnModuleInit, OnModuleDestroy {
       return {
         status: "INVALID",
         sha256: normalized,
-        reason: "DOCUMENT_CHANGED",
+        reason: invalidProof ? "INVALID_SIGNATURE_PROOF" : "DOCUMENT_CHANGED",
       };
     }
     return {
