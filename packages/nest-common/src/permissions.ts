@@ -24,6 +24,8 @@ export interface RecordScopeRule {
 export interface PermissionMatrix {
   $comment?: string;
   roles: Role[];
+  maxScope: Record<Role, PermissionScope>;
+  version?: number;
   modules: {
     key: string;
     permissions: {
@@ -81,6 +83,21 @@ export function validatePermissionMatrix(raw: unknown): PermissionMatrix {
       throw new Error(`Invalid permissions.json: duplicate role "${role}"`);
     roleSet.add(role);
   }
+
+  if (
+    !isPlainObject(raw.maxScope) ||
+    Object.keys(raw.maxScope).length !== roles.length
+  )
+    throw new Error("Invalid permissions.json: maxScope must cover every role");
+  for (const role of roles)
+    if (
+      !(VALID_PERMISSION_SCOPES as readonly unknown[]).includes(
+        raw.maxScope[role],
+      )
+    )
+      throw new Error(
+        `Invalid permissions.json: invalid maxScope for role "${role}"`,
+      );
 
   if (!Array.isArray(raw.modules) || raw.modules.length === 0)
     throw new Error(
@@ -144,6 +161,15 @@ export function validatePermissionMatrix(raw: unknown): PermissionMatrix {
           throw new Error(
             `Invalid permissions.json: invalid scope "${String(scope)}" for role "${role}" in permission "${perm.key}" (expected one of: ${VALID_PERMISSION_SCOPES.join(", ")})`,
           );
+        if (
+          !scopeWithin(
+            scope as PermissionScope,
+            raw.maxScope[role] as PermissionScope,
+          )
+        )
+          throw new Error(
+            `Invalid permissions.json: scope exceeds maxScope for role "${role}"`,
+          );
       }
     }
   }
@@ -198,15 +224,34 @@ export function loadPermissionMatrix(
   return validatePermissionMatrix(parsed);
 }
 
-export let matrix: PermissionMatrix = { roles: [], modules: [] };
+/** own and assigned overlap but neither contains the other. */
+export function scopeWithin(
+  scope: PermissionScope,
+  ceiling: PermissionScope,
+): boolean {
+  return (
+    scope === ceiling ||
+    ceiling === "all" ||
+    (ceiling === "org" && scope !== "all")
+  );
+}
+
+export let matrix: PermissionMatrix = {
+  roles: [],
+  modules: [],
+  maxScope: {} as Record<Role, PermissionScope>,
+};
 const granted = new Map<Role, Map<string, PermissionScope>>();
 const recordScopes = new Map<string, Required<RecordScopeRule>>();
 
 /** Reloads and validates `permissions.json` at startup or when config changes without code edits. */
 export function reloadPermissions(
-  filePath = defaultMatrixPath(),
+  source: string | PermissionMatrix = defaultMatrixPath(),
 ): PermissionMatrix {
-  const next = loadPermissionMatrix(filePath);
+  const next =
+    typeof source === "string"
+      ? loadPermissionMatrix(source)
+      : validatePermissionMatrix(structuredClone(source));
   granted.clear();
   for (const module of next.modules)
     for (const permission of module.permissions)
@@ -233,7 +278,7 @@ export function reloadPermissions(
 reloadPermissions();
 
 export function getPermissionMatrix(): PermissionMatrix {
-  return matrix;
+  return structuredClone(matrix);
 }
 
 export function can(role: Role, permission: string): boolean {

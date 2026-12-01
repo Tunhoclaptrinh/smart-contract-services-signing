@@ -150,3 +150,59 @@ npx newman run postman/smart-contract.postman_collection.json -e postman/local.p
 
 CI của repo cha (job `stack`) làm đúng hai lệnh này trên mỗi lần push. Thêm service: thêm vào
 `compose.yaml`, tiền tố của nó vào `gateway/routes.json`, request vào `postman/`, sửa bảng mục 1.
+
+### 6.1. Nạp dữ liệu mẫu & kiểm tích hợp E2E
+
+Sau khi stack chạy và khỏe qua gateway (`http://127.0.0.1:3000/api/v1`):
+
+- **Nạp hợp đồng mẫu đủ trạng thái (`scripts/seed-demo.mjs`)**: đăng nhập tài khoản demo (`owner@novaan.vn`, `controller@novaan.vn`, `supplier@phuminh.vn`), tạo các bản nháp hợp đồng từ `GET /templates` ở nhiều trạng thái (`DRAFT`, `IN_REVIEW`, `CHANGES_REQUESTED`, `AGREED`, `CANCELLED`). Chạy lặp an toàn (bỏ qua hợp đồng trùng tiêu đề):
+  ```bash
+  node scripts/seed-demo.mjs [http://127.0.0.1:3000/api/v1]
+  ```
+- **Nạp bộ dữ liệu gốc `SCW_CONTRACT_PACKAGE_V1` (`scripts/seed-datapack.mjs`)**: đọc các tệp CSV (`contracts.csv`, `milestones.csv`, `parties.csv`), quy đổi tiền sang đồng nguyên và đẩy sang `execution` qua `POST /contract-imports` bằng tài khoản `sysadmin@scw.vn` (bỏ qua mục đã tồn tại `409`):
+  ```bash
+  node scripts/seed-datapack.mjs ../codecash/BangD-Case4/DataPack-CASE4_SmartContractWorkflow/01_data [http://127.0.0.1:3000/api/v1]
+  ```
+- **Kiểm tích hợp đầu–cuối (`scripts/e2e.mjs`)**: chạy lần lượt luồng bên mua đăng nhập → tạo nháp từ template → sửa mốc và thành viên → gửi rà soát → hai bên xác nhận `AGREED` → `signing` tạo tài liệu/phiên ký → hai bên ký → `ACTIVE` → `execution` nhận gói → `audit` xác minh chuỗi băm, in `PASS`/`FAIL` kèm `requestId` và log container nếu lỗi:
+  ```bash
+  node scripts/e2e.mjs --out e2e-results.json
+  ```
+
+## Quản trị quyền có phiên bản (P3)
+
+Identity sở hữu `permission-versions` (không mở CRUD chung), API quản trị `/permissions/matrix`
+và lịch sử `/permissions/matrix/history`. Chỉ `SYSTEM_ADMIN` có `administration:update` đọc/sửa
+quản trị; `GET /permissions/effective` cho mọi phiên hợp lệ để web dùng cùng một nguồn dữ liệu.
+Ghi từng ô dùng PUT `/permissions/matrix/{role}/{permissionKey}` với `{ scope, reason, version }`;
+reset dùng POST `/permissions/matrix/reset` với `{ reason, version }`. `none` là thu hồi grant.
+Giữ GET `/permissions` cho client đọc cũ. Gateway đã định tuyến tiền tố `/permissions` về identity.
+
+```mermaid
+sequenceDiagram
+  participant W as Web quản trị
+  participant I as Identity
+  participant D as Repository identity
+  participant B as Bus
+  participant S as Service Node
+  W->>I: PUT cell (scope, reason, version)
+  I->>I: role + permission + maxScope + chống tự nâng quyền
+  I->>D: transact revision + hash-chain audit + outbox
+  I->>I: reloadPermissions
+  I-->>W: matrix phiên bản mới
+  D->>B: outbox permissions.changed
+  B->>S: snapshot mới
+  S->>S: lưu replica riêng + reloadPermissions
+  W->>I: nạp lại matrix / lịch sử
+```
+
+Danh sách `maxScope` giữ các phạm vi all đã được khai báo trước đây; vai trò khác chỉ tối đa org.
+Bổ sung các quyền mà audit/execution đang sở hữu và giữ phạm vi documents của signing trong
+ma trận chuẩn để snapshot runtime không làm mất quyền service đã khai báo. Web dùng TanStack Query,
+invalidate sau mỗi lần ghi, làm mới mỗi 30 giây và khi quay lại cửa sổ. Redux chỉ giữ danh tính phiên;
+menu, ROUTE_PERMISSIONS, Can, withPermission và usePermission đọc grant suy ra từ API.
+
+Rollout: đưa PR chassis vào base theo quy trình được duyệt, đồng bộ vào nhánh service rồi chạy kiểm
+tra và triển khai từng service; không sửa mã nghiệp vụ của thành viên. BUS_URL phải bật ở môi trường
+nhiều service. Trong lúc bus lỗi, replica giữ bản cuối và nhận bù qua queue/outbox khi bus phục hồi.
+Các thao tác quản trị luôn đọc revision chủ, version cũ bị từ chối. Chưa triển khai thì các service
+đang chạy vẫn dùng chassis cũ; commit cục bộ không thay đổi môi trường đang triển khai.

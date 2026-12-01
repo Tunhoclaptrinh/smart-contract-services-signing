@@ -12,6 +12,7 @@ export * from "./idempotency";
 export * from "./bus";
 export * from "./outbox";
 export * from "./permissions.controller";
+export * from "./permission-store";
 export * from "./repository";
 export * from "./postgres-store";
 export * from "./audit-chain";
