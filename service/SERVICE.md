@@ -24,18 +24,19 @@ commit** với mã theo luật ở mục 4 của `CLAUDE.md` (CI `pnpm check:doc
 | `multipart.ts` | Đọc `multipart/form-data` không phụ thuộc ngoài, kiểm giới hạn kích thước |
 | `documents.controller.ts` | Tải tài liệu, đọc metadata và nội dung, lưu vị trí ký |
 | `documents.service.ts` | Kho tệp SHA-256, lưu vị trí theo trang, kiểm giới hạn PDF, đóng băng văn bản |
-| `contract-pdf.ts` | Dựng PDF A4 có tiếng Việt từ snapshot hợp đồng và các mốc thanh toán |
+| `contract-pdf.ts` | Dựng PDF A4 có tiếng Việt từ snapshot, in release bộ luật và ghi tên hai bên/release trong metadata của PDF |
 | `signing.controller.ts` | Chuẩn bị và tạo phiên, xem phiên, ký theo lượt và xác nhận thiết bị |
-| `signing.service.ts` | Điều phối Saga S1 + bù trừ ngược, ký theo thứ tự (BR-A09, A10), gọi simulator (3 s + circuit breaker), đối soát `PENDING_PROVIDER`, kích hoạt + phát `contract.activated` (S2) |
+| `signing.service.ts` | Kiểm gói contract trước LOCK và khi kích hoạt, từ chối dữ liệu thiếu, lưu bù trừ S2 bền; điều phối Saga S1 + bù trừ ngược, ký theo thứ tự (BR-A09, A10), gọi simulator (3 s + circuit breaker), đối soát `PENDING_PROVIDER`, kích hoạt + phát `contract.activated` (S2) |
 | `verifications.controller.ts` | `POST /verifications` (202), `GET /verifications/:id`, `GET /public/verify` (`@Public()`) |
 | `verifications.service.ts` | Xác minh bất đồng bộ (chứng thư, thu hồi, dấu thời gian, hoá đơn mô phỏng), lưu bằng chứng (BR-A12), phát `evidence.verified` / `evidence.rejected` |
 | `simulator/main.ts` | Tiến trình nhà cung cấp ký mô phỏng độc lập (cổng 3200), hỗ trợ `SIMULATOR_DELAY_MS` và `SIMULATOR_FAIL_RATE` |
 
 ## Sơ đồ luồng
 
-1. **Saga S1 (`POST /signing-sessions`)**: ghi hồ sơ khôi phục trước khi đọc `version` (`GET /contracts/{id}`) và gửi chuyển trạng thái `LOCK` (`AGREED → SIGNING`, kèm `version` và header `Idempotency-Key: <sagaId>:START_SIGNING`; nếu `409 VERSION_CONFLICT` thì đọc lại `version` và thử lại tối đa 1 lần). Sau `LOCK`, gọi `GET /contracts/{id}` và `GET /contracts/{id}/package` để lấy `signers` và `snapshot`. Đóng băng tài liệu và cập nhật hồ sơ khôi phục trong một giao dịch. Tạo phiên và đánh dấu hồ sơ hoàn tất trong một giao dịch khác. Nếu gặp lỗi hoặc tiến trình dừng giữa các bước, signing hoàn tác khoá tệp, rồi đọc lại `version` và gửi `UNLOCK` (`Idempotency-Key: <sagaId>:COMPENSATE_SIGNING`). Job thử lại hồ sơ quá hạn. Thời gian chờ khôi phục mặc định là 60 giây, cấu hình qua `S1_RECOVERY_DELAY_MS`. Khi TV2 chưa xác nhận bù trừ, API trả `503 SAGA_COMPENSATION_PENDING`.
-2. **Ký theo lượt (`POST /signing-sessions/{id}/steps/{n}/sign`)**: Kiểm tra `Idempotency-Key`, quyền người ký (`403 NOT_ASSIGNED_SIGNER`), thứ tự lượt (`409 NOT_YOUR_TURN`), toàn vẹn văn bản (`409 DOCUMENT_CHANGED`). Gọi `simulator` với timeout 3s + circuit breaker; nếu chậm/tắt thì trả `202 PENDING_PROVIDER` để job đối soát hoàn tất sau.
-3. **Saga S2 (lượt ký cuối)**: Ghi chữ ký cuối, niêm phong và lưu yêu cầu kích hoạt trong cùng giao dịch → đọc `version` (`GET /contracts/{id}`) và gọi `contract` (`ACTIVATE`: `SIGNING → ACTIVE`, chỉ truyền `{ action: "ACTIVATE", version }` cùng `Idempotency-Key: <sagaId>:ACTIVATE`, thử lại tối đa 1 lần khi `409 VERSION_CONFLICT`) → ghi `contract.activated` (`SCW_CONTRACT_PACKAGE_V1`, bổ sung `parties.*.name` fallback và `ruleSet`) vào outbox và hoàn tất phiên. Job thử lại yêu cầu kích hoạt đang chờ với cùng khóa chuyển trạng thái.
+1. **Saga S1 (`POST /signing-sessions`)**: đọc `GET /contracts/{id}` và `/package`, kiểm đủ tên hai bên, ruleSet và phần dữ liệu bắt buộc **trước khi LOCK hoặc tạo tài liệu**. Tên và release lấy nguyên từ contract. Sau đó ghi hồ sơ khôi phục trước khi gửi `LOCK` (`AGREED → SIGNING`, body có version và `Idempotency-Key: <sagaId>:START_SIGNING`; 409 VERSION_CONFLICT thì đọc lại và thử tối đa một lần). Sau LOCK đọc lại và kiểm gói lần nữa, đóng băng tài liệu và hồ sơ khôi phục cùng giao dịch, rồi tạo phiên cùng sự kiện lượt ký. Lỗi sau LOCK hoàn tác tài liệu rồi gửi UNLOCK. Job khôi phục hồ sơ quá hạn; S1_RECOVERY_DELAY_MS mặc định 60 giây. Chưa xác nhận được bù trừ trả 503 SAGA_COMPENSATION_PENDING.
+2. **Ký theo lượt**: kiểm quyền, thứ tự, toàn vẹn và proof như BR-A09/A10; simulator chậm trả 202 PENDING_PROVIDER để đối soát.
+3. **Saga S2 (lượt ký cuối)**: ghi chữ ký, niêm phong và yêu cầu kích hoạt cùng giao dịch. Kiểm snapshot đã đóng băng, dựng gói từ dữ liệu đó, chỉ thêm schema/document/signatures; không nạp lại điều khoản mới hay điền dữ liệu thay. Gói hợp lệ mới gọi ACTIVATE (body action/version và Idempotency-Key), ghi contract.activated vào outbox và hoàn tất phiên. Lỗi hạ tầng khi kích hoạt vẫn được thử lại.
+4. **Snapshot S2 hỏng**: lưu S2_BUILD_PACKAGE/FAILED (mã và đường dẫn trường), chuyển phiên CANCELLED, huỷ yêu cầu provider đang chờ, xoá yêu cầu kích hoạt và tạo COMPENSATE_S2/PENDING **cùng giao dịch**, kèm audit. Gửi UNLOCK bằng token đã lưu; thành công đánh COMPENSATED và xoá token, trả 409 CONTRACT_PACKAGE_INCOMPLETE. Nếu UNLOCK lỗi, trả 503 SAGA_COMPENSATION_PENDING; job thử lại nghĩa vụ này qua restart, không thử ACTIVATE lại, không coi là lỗi provider. Chữ ký và tài liệu đã niêm phong được giữ để kiểm toán, không sửa byte hay tự bỏ niêm phong. Khi contract đã AGREED thì hoàn tất nghĩa vụ S2 mà không gửi UNLOCK lần nữa.
 
 ## Dữ liệu sở hữu
 
@@ -46,7 +47,7 @@ commit** với mã theo luật ở mục 4 của `CLAUDE.md` (CI `pnpm check:doc
 | `signing-activations` | Yêu cầu kích hoạt S2 đang chờ sau khi đã lưu chữ ký cuối và niêm phong | nội bộ service |
 | `signing-requests` | Yêu cầu gửi nhà cung cấp ký, trạng thái `PENDING_PROVIDER` để đối soát | nội bộ service |
 | `verifications` | Kết quả xác minh chữ ký/chứng từ kèm bằng chứng (BR-A12) | nội bộ service |
-| `saga-log` | Nhật ký S1 và hồ sơ `S1_RECOVERY` gồm trạng thái, hạn đối soát và dữ liệu hoàn tác tài liệu. Token chuyển tiếp được xoá khi hoàn tất | nội bộ service |
+| `saga-log` | Nhật ký S1/S2; lỗi S2_BUILD_PACKAGE, nghĩa vụ COMPENSATE_S2 và hồ sơ `S1_RECOVERY` gồm trạng thái, hạn đối soát và dữ liệu hoàn tác tài liệu. Token chuyển tiếp được xoá khi hoàn tất | nội bộ service |
 | `outbox` | Sự kiện chờ phát (`contract.activated`, `evidence.verified`, `evidence.rejected`) | chassis |
 | `idempotency-keys` | Khoá idempotency cho lượt ký (`@Idempotent()`) | chassis |
 
@@ -55,17 +56,17 @@ commit** với mã theo luật ở mục 4 của `CLAUDE.md` (CI `pnpm check:doc
 | Phương thức, đường dẫn | Quyền | Lỗi nghiệp vụ |
 | --- | --- | --- |
 | `GET /signing-sessions` | `signing:verify`; tổ chức sở hữu hoặc người được gán ký | 403 khi thiếu quyền; chỉ trả tóm tắt, không trả proof |
-| `GET /signing-sessions/contracts/{id}/setup` | `signing:sign` | 404 `CONTRACT_NOT_FOUND` |
-| `POST /signing-sessions/contracts/{id}/document` | `documents:upload` | 404 `CONTRACT_NOT_FOUND`, 409 `CONTRACT_PACKAGE_REQUIRED` |
+| `GET /signing-sessions/contracts/{id}/setup` | `signing:sign` | 404 `CONTRACT_NOT_FOUND`; 409 `CONTRACT_PACKAGE_INCOMPLETE`, `PARTY_NAME_UNAVAILABLE`, `RULE_SET_UNAVAILABLE` |
+| `POST /signing-sessions/contracts/{id}/document` | `documents:upload` | 404 `CONTRACT_NOT_FOUND`, 409 `CONTRACT_PACKAGE_REQUIRED` / `CONTRACT_PACKAGE_INCOMPLETE`; lỗi dữ liệu contract được trả nguyên |
 | `PUT /documents/{id}/signature-positions` | `documents:upload` và cùng tổ chức | 400 `INVALID_SIGNATURE_POSITIONS`, `INVALID_PDF`, `SLOT_OVERLAP`, 409 `DOCUMENT_FROZEN` |
 | `GET /signing-sessions/{id}/steps/{n}/challenge` | `signing:sign` và đúng người được gán | 403 `NOT_ASSIGNED_SIGNER`, 404 `DEVICE_CHALLENGE_NOT_FOUND` |
 | `POST /signing-sessions/{id}/steps/{n}/challenge` | `signing:sign` và đúng người được gán | 409 `DEVICE_CHALLENGE_EXPIRED`, 422 `DEVICE_CODE_INVALID` |
 | `POST /documents` | `documents:upload` | 415 `UNSUPPORTED_MEDIA_TYPE`, 413 `FILE_TOO_LARGE` (BR-A11) |
 | `GET /documents/{id}` | `documents:read` và cùng tổ chức hoặc được gán ký | 403 `DOCUMENT_ACCESS_DENIED`, 404 `DOCUMENT_NOT_FOUND` |
 | `GET /documents/{id}/content` | `documents:download` và cùng tổ chức hoặc được gán ký | 404 `DOCUMENT_NOT_FOUND`, 409 `DOCUMENT_CHANGED` (BR-A10) |
-| `POST /signing-sessions` | `signing:sign` và được TV2 cho phép khoá hợp đồng | 409 `CONTRACT_NOT_AGREED`, 409 `SIGNING_ALREADY_EXISTS`, 503 `SAGA_COMPENSATED` hoặc `SAGA_COMPENSATION_PENDING` |
+| `POST /signing-sessions` | `signing:sign` và được TV2 cho phép khoá hợp đồng | 409 `CONTRACT_NOT_AGREED`, 409 `SIGNING_ALREADY_EXISTS` / `CONTRACT_PACKAGE_INCOMPLETE`, 503 `SAGA_COMPENSATED` hoặc `SAGA_COMPENSATION_PENDING` |
 | `GET /signing-sessions/{id}` | `signing:verify` và cùng tổ chức hoặc được gán ký | 404 `SIGNING_NOT_FOUND` |
-| `POST /signing-sessions/{id}/steps/{n}/sign` | người được gán (`Idempotency-Key`) | 403 `NOT_ASSIGNED_SIGNER`, 409 `NOT_YOUR_TURN`, `ALREADY_SIGNED`, `DOCUMENT_CHANGED` hoặc `INVALID_SIGNATURE_PROOF` (BR-A09, A10) |
+| `POST /signing-sessions/{id}/steps/{n}/sign` | người được gán (`Idempotency-Key`) | 403 `NOT_ASSIGNED_SIGNER`, 409 `NOT_YOUR_TURN`, `ALREADY_SIGNED`, `DOCUMENT_CHANGED` hoặc `INVALID_SIGNATURE_PROOF` (BR-A09, A10), `CONTRACT_PACKAGE_INCOMPLETE`; 503 `SAGA_COMPENSATION_PENDING` khi chưa UNLOCK được snapshot hỏng |
 | `POST /signing-sessions/{id}/steps/{n}/reject` | người đang đến lượt thứ 2 trở đi, trừ người tạo phiên (`Idempotency-Key`) | 400 lý do thiếu hoặc quá 500 ký tự, 403 `NOT_ASSIGNED_SIGNER` hoặc `SIGNING_REJECTION_NOT_ALLOWED`, 409 `NOT_YOUR_TURN` hoặc `ALREADY_SIGNED` |
 | `POST /signing-sessions/{id}/correct` | người tạo phiên (`Idempotency-Key`) | 400 nếu PDF không hợp lệ hoặc thiếu trang có vị trí ký, 403 khác người tạo, 409 nếu lượt hiện tại chưa bị từ chối hoặc PDF không thay đổi |
 | `POST /verifications` | `signing:verify` và có quyền đọc văn bản hoặc phiên | 404 nếu văn bản hoặc phiên chưa tồn tại, 422 `NOTHING_TO_VERIFY` |
@@ -98,7 +99,7 @@ Sửa và gửi lại yêu cầu PDF chính có SHA-256 khác với bản đang 
 - Khi đặt `SIGNER_URL`, cần đặt `SIGNER_KEY_FINGERPRINT` bằng SHA-256 dạng hex chữ thường của khóa công khai SPKI PEM đã xác nhận. Cấu hình simulator với `SIMULATOR_PRIVATE_KEY_FILE` trỏ tới khóa Ed25519 được tạo riêng để khóa không đổi sau restart. Khóa riêng được cấp cho simulator qua tệp. Giữ kho `TRUST_DIR` qua restart để kiểm lại chữ ký cục bộ đã lưu.
 - `CONTRACT_URL` trỏ đến TV2. `signing` đọc hợp đồng qua `GET /contracts/{id}` (lấy `title`, `state`, `version`, `organizationId`, `supplierId`, `signers`/`members`) và `GET /contracts/{id}/package` (lấy `ContractPackage` terms khi ở `AGREED`/`SIGNING`/`ACTIVE`). Chuyển trạng thái gọi `POST /contracts/{id}/transitions` với body đúng `{ action: "LOCK" | "UNLOCK" | "ACTIVATE", version }` và header `Idempotency-Key`; nếu gặp `409 VERSION_CONFLICT`, `signing` đọc lại `version` và thử lại tối đa 1 lần.
 - Bước TV2 tải hợp đồng gọi `POST /documents` rồi chuyển đến `/contracts/:contractId/sign-positions?documentId=...`. Người dùng có thể lưu vị trí trên bản nháp. TV3 chỉ tạo phiên khi hợp đồng đã chốt. Vị trí dùng tỉ lệ chuẩn hóa gốc trên-trái, lưu với văn bản và được đưa vào payload khi ký. PDF hiển thị ô trên web, còn tệp tải xuống giữ nguyên byte đã băm. DOCX tải và ký theo lượt, muốn đặt vị trí trực quan thì dùng bản PDF.
-- Nếu đã có tệp chính, S1 dùng tệp đó. Nếu chưa gắn tệp và snapshot hợp lệ, service dựng PDF từ điều khoản đã chốt. `SIGNING_DEMO_MODE=1` chỉ cho phép thiếu snapshot trong test.
+- Nếu đã có tệp chính, S1 dùng tệp đó. Nếu chưa gắn tệp và snapshot hợp lệ, service dựng PDF từ điều khoản đã chốt. Kể cả SIGNING_DEMO_MODE=1 cũng không được thiếu snapshot; client không gửi contractSnapshot để thay thế dữ liệu contract.
 - Web ký trực tiếp. API simulator vẫn hỗ trợ `deviceApproval: true` cho ca kiểm thử xác nhận bằng mã, với hạn 5 phút và tối đa 5 lần sai.
 - Mock TV2 kiểm tra đúng schema `GET /contracts/{id}`, `GET /contracts/{id}/package`, `POST /contracts/{id}/transitions` (bắt buộc `version`, từ chối trường lạ như `sagaId`, lưu dấu `Idempotency-Key` cho khôi phục/bù trừ). TV1 và TV2 cần chốt xác thực nội bộ cho job thử lại sau khi token người dùng hết hạn.
 - Với `BUS_URL`, queue `signing.verifications` nhận `verification.requested` từ execution. Khóa theo ID sự kiện trong bản ghi job giúp nhận lại cùng message mà không tạo job thứ hai.
@@ -108,3 +109,48 @@ Sửa và gửi lại yêu cầu PDF chính có SHA-256 khác với bản đang 
 - Khi triển khai nhiều tiến trình signing, các tiến trình dùng chung kho khóa người ký đáng tin cậy để kiểm lại proof nhất quán.
 - Tra cứu công khai kiểm cả proof của các lượt ký. Nếu tệp còn nguyên vẹn nhưng proof dùng khóa không tin cậy, kết quả là `INVALID` với lý do `INVALID_SIGNATURE_PROOF`.
 - Sau khi build, có thể chạy simulator riêng bằng `node service/dist/simulator/main.js` ở thư mục gốc repo. Bộ test tạo khóa Ed25519 tạm và dùng cùng khóa khi khởi động lại simulator.
+
+
+## Nguồn gói sau contract#17
+
+GET /contracts/{id}/package là nguồn duy nhất của contract, parties, milestones, members và ruleSet.
+Kiểu response là Pick<ContractPackageV1, ...>; đã bỏ normalizeSnapshot và bộ lọc/kiểu chuyển tiếp
+paymentTermDays, latePaymentRatePct, milestone.name. Các trường hiển thị này ở packageMetadata
+của GET chi tiết contract, không phải phần gói của signing.
+
+Tên hai bên và ruleSet được giữ nguyên, kể cả các trường tùy chọn taxCode, approvalLimitVnd,
+sha256 của ruleSet. Không lấy ID tổ chức làm name và không chọn release default. Chuỗi thiếu/rỗng,
+tên bằng ID (snapshot bù cũ), hoặc ruleSet.id=default trả 409 CONTRACT_PACKAGE_INCOMPLETE với
+errors[] gồm field/code; ví dụ ruleSet hoặc parties.buyer.name. Lỗi 409 PARTY_NAME_UNAVAILABLE và
+RULE_SET_UNAVAILABLE từ contract được trả nguyên, không bị nuốt để tiếp tục tạo phiên.
+
+Tại S2 không còn dựng hợp đồng/mốc/thành viên mẫu khi snapshot thiếu, cũng không lấy thời điểm
+niêm phong thay cho signedAt bị thiếu. Không tự lấy gói mới từ contract để sửa snapshot đã ký.
+Phiên hỏng cần được kiểm tra và tạo lại từ gói contract hợp lệ; dữ liệu proof/niêm phong cũ giữ nguyên.
+Các nghĩa vụ COMPENSATE_S2 còn PENDING là việc cần đối soát, không báo contract đã mở khoá khi upstream
+chưa xác nhận. Kiểu CANCELLED đã có từ luồng sửa và gửi lại, được dùng để giữ lịch sử phiên lỗi.
+
+## Kiểm thử và phần mô phỏng còn lại
+
+- `service/test/package-integrity.test.mjs`: thiếu tên/rule/version hoặc placeholder cũ bị chặn
+  trước PDF/LOCK; PDF và gói kích hoạt giữ đúng tên/release; lỗi xuất hiện sau LOCK được bù S1;
+  snapshot S2 hỏng ghi lỗi, không phát sự kiện, UNLOCK; UNLOCK lỗi giữ nghĩa vụ qua restart;
+  lỗi bù S2 ở đường provider không trở thành PENDING_PROVIDER.
+- `service/test/signing.test.mjs`: mock /package có tên thật và R_GOODS_STD 1.0.0, kiểm HTTP 409
+  kèm đường dẫn trường và không LOCK/tạo PDF; giữ mã lỗi dữ liệu từ contract. Các test S1/F3,
+  dừng tiến trình, từ chối/sửa ký, thiết bị và thử lại kích hoạt vẫn được chạy.
+- `service/test/mock-contract.mjs`: gói đúng hình dạng contract#17, metadata thanh toán/tên mốc
+  đặt ở GET chi tiết. Không dùng package thiếu tên/rule làm dữ liệu thành công.
+
+Những cơ chế mô phỏng giữ nguyên, không phải nguồn dữ liệu thay thế cho contract:
+
+- Nhà cung cấp simulator và chế độ ký cục bộ dùng Ed25519; gói vẫn ghi level SIMULATED,
+  không nhận là chữ ký số CA thật. Xác nhận thiết bị và bằng chứng verification fixtures là mô phỏng.
+- SIGNING_DEMO_MODE còn hỗ trợ lựa chọn người ký/chính sách ký trong test; không bỏ kiểm gói.
+  Tên hiển thị người ký có thể dùng userId khi contract không cung cấp hồ sơ người dùng.
+- Renderer PDF khi được gọi trực tiếp không có snapshot còn nhãn tài liệu/bên mẫu. API signing
+  hiện kiểm gói trước khi gọi renderer nên không đi vào nhánh đó trong luồng hợp đồng thật.
+- Các mock/seed FAKE-C-*, mock execution/audit/notifications phục vụ test/dev và vẫn là dữ liệu giả.
+
+Phiên làm việc không có Docker/daemon: chỉ kiểm thử và commit local, không push, không mở PR,
+không khẳng định lại E2E 10/10 hoặc trạng thái ruleSet tại execution. TV1 chạy stack/E2E từ máy có Docker.

@@ -6,7 +6,6 @@ import {
   IsInt,
   IsNumber,
   IsNotEmpty,
-  IsObject,
   IsOptional,
   IsString,
   Min,
@@ -16,7 +15,6 @@ import {
   Matches,
   MaxLength,
 } from "class-validator";
-import type { ContractPackageV1 } from "@sc/nest-common";
 
 class SignerDto {
   @IsOptional() @IsInt() @Min(1) stepNo?: number;
@@ -35,7 +33,6 @@ export class CreateSigningSessionDto {
   @ValidateNested({ each: true })
   @Type(() => SignerDto)
   signers?: SignerDto[];
-  @IsOptional() @IsObject() contractSnapshot?: Partial<ContractPackageV1>;
 }
 
 class SignaturePositionDto {

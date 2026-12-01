@@ -80,26 +80,26 @@ function packageTerms(id) {
           "FAKE-C-007": "[Mẫu] Lắp đặt thiết bị phòng thực hành",
         }[id] ??
         "FAKE TV3 fixture",
-      type: "SERVICE",
+      type: "GOODS_SUPPLY",
       valueVnd:
         additionalContracts[id]?.valueVnd ??
         (id === "FAKE-C-007" ? "12000000" : "1000000"),
       start: "2026-11-01",
       end: "2026-12-31",
-      approvalPolicy: "DEFAULT",
+      approvalPolicy: "SINGLE_BUYER_APPROVAL",
       legalProfile: "COMMERCIAL",
-      paymentTermDays: 30,
-      latePaymentRatePct: "10.00",
     },
     parties: {
-      buyer: { id: buyer.organizationId },
-      supplier: { id: supplier.organizationId },
+      buyer: { id: buyer.organizationId, name: "Nova An Business JSC" },
+      supplier: {
+        id: supplier.organizationId,
+        name: "Phú Minh Technology JSC",
+      },
     },
     milestones: [
       {
         sequence: 1,
         type: "DELIVERY",
-        name: "Delivery",
         due: "2026-12-01",
         percent: id === "FAKE-C-007" ? "60" : "100",
         plannedVnd:
@@ -113,7 +113,6 @@ function packageTerms(id) {
             {
               sequence: 2,
               type: "ACCEPTANCE",
-              name: "Acceptance",
               due: "2026-12-20",
               percent: "40",
               plannedVnd: "4800000",
@@ -123,6 +122,7 @@ function packageTerms(id) {
           ]
         : []),
     ],
+    ruleSet: { id: "R_GOODS_STD", version: "1.0.0" },
     members: [
       { userId: buyer.signerUserId, side: "BUYER", duty: "REPRESENTATIVE" },
       {
@@ -145,6 +145,14 @@ function contractView(id) {
     version: versions.get(id) ?? 1,
     organizationId: buyer.organizationId,
     supplierId: supplier.organizationId,
+    packageMetadata: {
+      paymentTermDays: 30,
+      latePaymentRatePct: "10.00",
+      milestones: pkg.milestones.map((milestone) => ({
+        sequence: milestone.sequence,
+        name: milestone.type,
+      })),
+    },
     signers: order.map((person) => ({
       party: person.party,
       userId: person.signerUserId,

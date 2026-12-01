@@ -1,10 +1,21 @@
 # Changelog — signing
 
+## Chưa phát hành — bỏ dữ liệu thay thế trong gói ký
+
+- Bỏ normalizeSnapshot, tên bên dùng ID và ruleSet mặc định; lấy nguyên dữ liệu gói từ contract#17.
+  Kiểm gói trước PDF/LOCK, kiểm lại sau LOCK; 409 CONTRACT_PACKAGE_INCOMPLETE có errors[].field.
+  Trả nguyên PARTY_NAME_UNAVAILABLE/RULE_SET_UNAVAILABLE từ contract. Bỏ client contractSnapshot.
+- S2 từ chối snapshot thiếu/hỏng thay vì dựng hợp đồng/mốc/thành viên hoặc thời điểm ký mẫu.
+  Ghi saga lỗi + audit, huỷ kích hoạt, giữ nghĩa vụ UNLOCK qua restart; chỉ báo bù xong khi upstream
+  xác nhận. Không phát contract.activated và không biến lỗi bù S2 thành PENDING_PROVIDER.
+- PDF in release bộ luật và giữ tên hai bên/release trong metadata. Cập nhật mock /package có tên
+  và R_GOODS_STD 1.0.0; bổ sung kiểm thử HTTP, dữ liệu thiếu và khôi phục bù trừ S1/S2.
+
 ## Contract API Alignment (E2E)
 
 - Chuyển `fetchSetup` trong `signing.service.ts` từ `GET /contracts/:id/signing-setup` sang gọi `GET /contracts/:id` và `GET /contracts/:id/package` để dựng `ContractSigningSetup { title, status, documentId, signers, snapshot }` (từ `signers` hoặc `members` có quyền ký hai bên).
 - Ánh xạ `transitionContract` sang hợp đồng thật `POST /contracts/:id/transitions`: `START_SIGNING → LOCK`, `COMPENSATE_SIGNING → UNLOCK`, `ACTIVATE → ACTIVATE`; đọc `GET /contracts/:id` lấy `version` hiện tại trước khi gửi `{ action, version }` (bỏ `sagaId`/`sealedDocumentId`/`documentSha256` khỏi body, giữ `sagaId` trong `Idempotency-Key`), thử lại tối đa 1 lần khi gặp `409 VERSION_CONFLICT`, và nạp lại `snapshot`/`signers` sau `LOCK`.
-- Bổ sung chuẩn hoá `parties.*.name` fallback và `ruleSet` mặc định từ gói `/package` để không bị chặn `CONTRACT_PACKAGE_REQUIRED` khi tích hợp thật.
+- Dữ liệu tên bên và ruleSet đã chuyển sang lấy trực tiếp từ contract#17; khoản bù của bản alignment đã được gỡ ở mục Chưa phát hành.
 - Cập nhật mock TV2 (`mock-contract.mjs`, `signing.test.mjs`), `openapi.yaml`, `SERVICE.md` và bổ sung test cho `LOCK`/`UNLOCK`/`ACTIVATE`, thử lại `409 VERSION_CONFLICT`, và `getSetup`.
 
 ## Fix align reviewed stack
