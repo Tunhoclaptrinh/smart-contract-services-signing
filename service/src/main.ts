@@ -10,21 +10,35 @@ import {
   Repository,
   RolesGuard,
 } from "@sc/nest-common";
+import { DocumentsController } from "./documents.controller";
+import { DocumentsService } from "./documents.service";
+import { SigningController } from "./signing.controller";
+import { SigningService } from "./signing.service";
+import { VerificationsController } from "./verifications.controller";
+import { VerificationsService } from "./verifications.service";
 
-/**
- * Service template. A service repository replaces this module with its own controllers and
- * providers; the chassis (@sc/nest-common) gives it storage, CRUD, errors and startup.
- */
 @Module({
-  controllers: [HealthController, BaseController, PermissionsController],
+  controllers: [
+    HealthController,
+    BaseController,
+    PermissionsController,
+    DocumentsController,
+    SigningController,
+    VerificationsController,
+  ],
   providers: [
     Repository,
     BaseService,
+    DocumentsService,
+    SigningService,
+    VerificationsService,
     // Order matters: the token sets req.user, then roles and permissions are checked.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
 })
-class ServiceModule {}
+export class ServiceModule {}
 
-void bootstrapService({ module: ServiceModule, name: "signing", port: 3004 });
+if (require.main === module) {
+  void bootstrapService({ module: ServiceModule, name: "signing", port: 3004 });
+}

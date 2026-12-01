@@ -1,4 +1,35 @@
 # Changelog — signing
 
-Thay đổi của service này; mới nhất ở trên. `CHANGELOG.md` ở gốc repo là của phần nền (kéo từ repo
-cha), không ghi vào đó để khỏi xung đột khi đồng bộ.
+## Rà soát TV3
+
+- Lưu hồ sơ khôi phục S1 trước khi khoá hợp đồng. Ghi nhận khoá tệp và hoàn tất phiên theo giao dịch để có thể khôi phục khi service dừng.
+- Tra cứu SHA-256 báo nhiều bản khớp khi nội dung thuộc nhiều văn bản đã niêm phong.
+- Mock TV2 đối soát và bù trừ theo mã saga. Thêm kiểm thử dừng tiến trình ngay sau khi TV2 nhận yêu cầu khoá.
+
+## TV3 — Chuẩn bị, ký và xác minh
+
+- Lượt bị từ chối chuyển phiên sang Yêu cầu sửa lại và vô hiệu chữ ký của phiên. Muốn ký lại phải gửi PDF đã sửa để bắt đầu phiên mới.
+
+- Thêm Sửa và gửi lại sau khi có lượt bị từ chối, giữ người ký và vị trí trong phiên mới và lưu lịch sử phiên cũ.
+
+- Cho người đang đến lượt từ chối ký trên web với lý do bắt buộc, đóng yêu cầu đang chờ và giữ lượt để có thể ký lại.
+
+- Dựng PDF tiếng Việt từ snapshot, lưu vị trí ký và đưa vị trí vào payload chữ ký.
+- Thêm xác nhận thiết bị mô phỏng và phục hồi giao dịch khi simulator khởi động lại.
+- Niêm phong trước khi kích hoạt và lưu yêu cầu S2 để thử lại. Chỉ công bố phiên sau khi kích hoạt thành công.
+- Nhận yêu cầu xác minh từ RabbitMQ, phân biệt kết quả kiểm toàn vẹn và kiểm chứng từ mô phỏng.
+
+## 2026-11-28
+
+- Thêm hợp đồng FAKE-C-004 với PDF tiếng Việt có nội dung đầy đủ để đọc trước khi ký; script seed giữ nguyên các mẫu đã tồn tại.
+- Cho phép nhà cung cấp được gán ký xem/tải tài liệu; kiểm thử nhà cung cấp ngoài phiên vẫn bị từ chối.
+- Lưu trạng thái mock TV2 trên volume để giữ tiến trình ký qua restart.
+
+- Thêm GET /signing-sessions trả danh sách được giới hạn theo tổ chức/người ký cho trang chủ.
+- Thêm seed-demo.mjs tạo ba hợp đồng mẫu có PDF qua API, chạy lại không tạo phiên trùng; mock TV2 hỗ trợ profile Docker và ba mã hợp đồng.
+
+- Sửa audit theo giao diện Repository, bổ sung DTO và phân quyền các API TV3.
+- Sửa đường dẫn simulator và xác minh Ed25519 từ xa, kiểm toàn vẹn khi hoàn tất và tra cứu công khai.
+- Bổ sung trạng thái chờ bù trừ S1 và tiếp tục job xác minh còn pending.
+- Thêm kiểm thử provider outage/recovery, proof bị sửa, API đọc sai ID và mock TV2 để thử độc lập.
+- Tách gói hợp đồng/PDF giả vào cấu hình demo; ghi kết quả và giới hạn trong TV3_REPORT.md.
