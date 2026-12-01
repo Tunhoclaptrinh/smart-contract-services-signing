@@ -1,4 +1,4 @@
-// Local-only TV2 substitute. Never deploy this fixture as the contract service.
+// Local-only substitute for the contract service matching openapi.yaml.
 import { createServer } from "node:http";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import {
@@ -20,17 +20,20 @@ const states = new Map([
   ["FAKE-C-SMOKE", "AGREED"],
   ["FAKE-C-DRAFT", "DRAFT"],
 ]);
+const versions = new Map([...states.keys()].map((id) => [id, 1]));
 const demoIdentity = process.env.MOCK_CONTRACT_IDENTITY === "demo";
 const buyer = {
   signerUserId: demoIdentity ? "u-owner" : "fake-buyer",
   signerName: demoIdentity ? "Nguyễn Văn An" : "Fake buyer",
   party: "BUYER",
+  role: "CONTRACT_OWNER",
   organizationId: demoIdentity ? "B010" : "FAKE-BUYER",
 };
 const supplier = {
   signerUserId: demoIdentity ? "u-supplier" : "fake-supplier",
   signerName: demoIdentity ? "Vũ Thanh Hà" : "Fake supplier",
   party: "SUPPLIER",
+  role: "SUPPLIER",
   organizationId: demoIdentity ? "S015" : "FAKE-SUPPLIER",
 };
 const stateFile = process.env.MOCK_CONTRACT_STATE_FILE;
@@ -40,6 +43,9 @@ if (stateFile && existsSync(stateFile)) {
   const saved = JSON.parse(readFileSync(stateFile, "utf8"));
   for (const [id, status] of Object.entries(saved.states ?? saved)) {
     if (states.has(id)) states.set(id, status);
+  }
+  for (const [id, ver] of Object.entries(saved.versions ?? {})) {
+    if (states.has(id) && typeof ver === "number") versions.set(id, ver);
   }
   for (const [id, sagaId] of Object.entries(saved.locks ?? {}))
     locks.set(id, sagaId);
@@ -55,91 +61,104 @@ const additionalContracts = {
     valueVnd: "15600000",
   },
 };
-const snapshots = (id) => ({
-  contract: {
-    id,
-    code: id,
-    title:
-      additionalContracts[id]?.title ??
-      {
-        "FAKE-C-001": "[Mẫu] Thiết kế website",
-        "FAKE-C-002": "[Mẫu] Bảo trì hệ thống",
-        "FAKE-C-003": "[Mẫu] Triển khai phần mềm",
-        "FAKE-C-004": "[Mẫu] Thiết kế website — văn bản đầy đủ",
-        "FAKE-C-005": "[Mẫu] Bàn giao và lắp đặt thiết bị",
-        "FAKE-C-006": "[Mẫu] Cung cấp phòng thực hành",
-        "FAKE-C-007": "[Mẫu] Lắp đặt thiết bị phòng thực hành",
-      }[id] ??
-      "FAKE TV3 fixture",
-    type: "SERVICE",
-    valueVnd:
-      additionalContracts[id]?.valueVnd ??
-      (id === "FAKE-C-007" ? "12000000" : "1000000"),
-    start: "2026-11-01",
-    end: "2026-12-31",
-    approvalPolicy: "DEFAULT",
-  },
-  parties: {
-    buyer: {
-      id: buyer.organizationId,
-      name: demoIdentity ? "Nova An Business JSC" : "Fake buyer",
-    },
-    supplier: {
-      id: supplier.organizationId,
-      name: demoIdentity ? "Phú Minh" : "Fake supplier",
-    },
-  },
-  milestones: [
-    {
-      sequence: 1,
-      type: "DELIVERY",
-      due: "2026-12-01",
-      percent: id === "FAKE-C-007" ? "60" : "100",
-      plannedVnd:
-        additionalContracts[id]?.valueVnd ??
-        (id === "FAKE-C-007" ? "7200000" : "1000000"),
-      requiredEvents: ["DELIVERY_NOTE"],
-      approvalRoles: ["CONTRACT_OWNER"],
-    },
-    ...(id === "FAKE-C-007"
-      ? [
-          {
-            sequence: 2,
-            type: "ACCEPTANCE",
-            due: "2026-12-20",
-            percent: "40",
-            plannedVnd: "4800000",
-            requiredEvents: ["ACCEPTANCE"],
-            approvalRoles: ["CONTRACT_OWNER"],
-          },
-        ]
-      : []),
-  ],
-  members: [
-    {
-      userId: buyer.signerUserId,
-      side: "BUYER",
-      duty: "REPRESENTATIVE",
-    },
-    {
-      userId: supplier.signerUserId,
-      side: "SUPPLIER",
-      duty: "REPRESENTATIVE",
-    },
-  ],
-  ruleSet: { id: "fake-rules", version: "1.0.0" },
-});
-const calls = [];
-function setup(id) {
-  const order = id === "FAKE-C-002" ? [supplier, buyer] : [buyer, supplier];
-  const snapshot = snapshots(id);
+const PACKAGE_STATES = new Set(["AGREED", "SIGNING", "ACTIVE"]);
+
+function packageTerms(id) {
   return {
-    title: snapshot.contract.title,
-    status: states.get(id),
-    signers: order.map((person, index) => ({ ...person, stepNo: index + 1 })),
-    snapshot,
+    contract: {
+      id,
+      code: id,
+      title:
+        additionalContracts[id]?.title ??
+        {
+          "FAKE-C-001": "[Mẫu] Thiết kế website",
+          "FAKE-C-002": "[Mẫu] Bảo trì hệ thống",
+          "FAKE-C-003": "[Mẫu] Triển khai phần mềm",
+          "FAKE-C-004": "[Mẫu] Thiết kế website — văn bản đầy đủ",
+          "FAKE-C-005": "[Mẫu] Bàn giao và lắp đặt thiết bị",
+          "FAKE-C-006": "[Mẫu] Cung cấp phòng thực hành",
+          "FAKE-C-007": "[Mẫu] Lắp đặt thiết bị phòng thực hành",
+        }[id] ??
+        "FAKE TV3 fixture",
+      type: "SERVICE",
+      valueVnd:
+        additionalContracts[id]?.valueVnd ??
+        (id === "FAKE-C-007" ? "12000000" : "1000000"),
+      start: "2026-11-01",
+      end: "2026-12-31",
+      approvalPolicy: "DEFAULT",
+      legalProfile: "COMMERCIAL",
+      paymentTermDays: 30,
+      latePaymentRatePct: "10.00",
+    },
+    parties: {
+      buyer: { id: buyer.organizationId },
+      supplier: { id: supplier.organizationId },
+    },
+    milestones: [
+      {
+        sequence: 1,
+        type: "DELIVERY",
+        name: "Delivery",
+        due: "2026-12-01",
+        percent: id === "FAKE-C-007" ? "60" : "100",
+        plannedVnd:
+          additionalContracts[id]?.valueVnd ??
+          (id === "FAKE-C-007" ? "7200000" : "1000000"),
+        requiredEvents: ["DELIVERY_NOTE"],
+        approvalRoles: ["CONTRACT_OWNER"],
+      },
+      ...(id === "FAKE-C-007"
+        ? [
+            {
+              sequence: 2,
+              type: "ACCEPTANCE",
+              name: "Acceptance",
+              due: "2026-12-20",
+              percent: "40",
+              plannedVnd: "4800000",
+              requiredEvents: ["ACCEPTANCE"],
+              approvalRoles: ["CONTRACT_OWNER"],
+            },
+          ]
+        : []),
+    ],
+    members: [
+      { userId: buyer.signerUserId, side: "BUYER", duty: "REPRESENTATIVE" },
+      {
+        userId: supplier.signerUserId,
+        side: "SUPPLIER",
+        duty: "REPRESENTATIVE",
+      },
+    ],
   };
 }
+
+function contractView(id) {
+  const pkg = packageTerms(id);
+  const order = id === "FAKE-C-002" ? [supplier, buyer] : [buyer, supplier];
+  return {
+    id,
+    code: id,
+    title: pkg.contract.title,
+    state: states.get(id),
+    version: versions.get(id) ?? 1,
+    organizationId: buyer.organizationId,
+    supplierId: supplier.organizationId,
+    signers: order.map((person) => ({
+      party: person.party,
+      userId: person.signerUserId,
+    })),
+    members: order.map((person) => ({
+      userId: person.signerUserId,
+      party: person.party,
+      role: person.role,
+      duties: [],
+    })),
+  };
+}
+
+const calls = [];
 const server = createServer(async (req, res) => {
   const send = (status, data) => {
     res.writeHead(status, { "content-type": "application/json" });
@@ -167,6 +186,7 @@ const server = createServer(async (req, res) => {
           permissions: [
             "signing:sign",
             "signing:verify",
+            "contracts:read",
             "documents:read",
             "documents:upload",
             "documents:download",
@@ -178,22 +198,33 @@ const server = createServer(async (req, res) => {
       states: Object.fromEntries(states),
       calls,
       tokens,
-      snapshot: snapshots("FAKE-C-001"),
+      snapshot: packageTerms("FAKE-C-001"),
     });
   }
-  const setupMatch = /^\/api\/v1\/contracts\/([^/]+)\/signing-setup$/.exec(
-    req.url ?? "",
-  );
-  if (req.method === "GET" && setupMatch) {
+
+  const getMatch = /^\/api\/v1\/contracts\/([^/]+)$/.exec(req.url ?? "");
+  if (req.method === "GET" && getMatch) {
     const actor = await getActor(req);
     if (!actor) return send(401, "INVALID_SESSION");
-    if (actor.id !== buyer.signerUserId)
-      return send(403, "SIGNING_PREPARATION_FORBIDDEN");
-    const id = decodeURIComponent(setupMatch[1]);
+    const id = decodeURIComponent(getMatch[1]);
     return states.has(id)
-      ? send(200, setup(id))
+      ? send(200, contractView(id))
       : send(404, "CONTRACT_NOT_FOUND");
   }
+
+  const pkgMatch = /^\/api\/v1\/contracts\/([^/]+)\/package$/.exec(
+    req.url ?? "",
+  );
+  if (req.method === "GET" && pkgMatch) {
+    const actor = await getActor(req);
+    if (!actor) return send(401, "INVALID_SESSION");
+    const id = decodeURIComponent(pkgMatch[1]);
+    if (!states.has(id)) return send(404, "CONTRACT_NOT_FOUND");
+    if (!PACKAGE_STATES.has(states.get(id)))
+      return send(409, "CONTRACT_NOT_AGREED");
+    return send(200, packageTerms(id));
+  }
+
   const match = /^\/api\/v1\/contracts\/([^/]+)\/transitions$/.exec(
     req.url ?? "",
   );
@@ -217,48 +248,59 @@ const server = createServer(async (req, res) => {
     return send(403, "SIGNING_PREPARATION_FORBIDDEN");
   const state = states.get(id);
   if (!state) return send(404, "CONTRACT_NOT_FOUND");
-  if (typeof input.sagaId !== "string" || !input.sagaId)
-    return send(400, "SAGA_ID_REQUIRED");
-  const sagaKey = JSON.stringify([id, input.sagaId]);
+
+  const allowedKeys = new Set(["action", "version", "reason"]);
+  const unknownKey = Object.keys(input).find((key) => !allowedKeys.has(key));
+  if (unknownKey) return send(400, `UNKNOWN_FIELD:${unknownKey}`);
+  if (typeof input.version !== "number" || !Number.isInteger(input.version))
+    return send(400, "VERSION_REQUIRED");
+  if (input.version !== (versions.get(id) ?? 1))
+    return send(409, "VERSION_CONFLICT");
+
+  const idempotencyHeader = String(req.headers["idempotency-key"] ?? "");
+  const sagaId = idempotencyHeader.split(":")[0] || "";
+  const sagaKey = JSON.stringify([id, sagaId]);
   const owner = locks.get(id);
-  calls.push({ id, action: input.action, before: state });
-  if (input.action === "START_SIGNING") {
-    if (compensated.has(sagaKey)) return send(409, "SIGNING_ATTEMPT_CLOSED");
+  calls.push({
+    id,
+    action: input.action,
+    version: input.version,
+    before: state,
+  });
+  if (input.action === "LOCK") {
+    if (sagaId && compensated.has(sagaKey))
+      return send(409, "SIGNING_ATTEMPT_CLOSED");
     if (state === "AGREED") {
-      locks.set(id, input.sagaId);
+      if (sagaId) locks.set(id, sagaId);
       states.set(id, "SIGNING");
-    } else if (state !== "SIGNING" || owner !== input.sagaId) {
+    } else if (state !== "SIGNING" || (sagaId && owner !== sagaId)) {
       return send(409, "CONTRACT_NOT_AGREED");
     }
-  } else if (input.action === "COMPENSATE_SIGNING") {
-    compensated.add(sagaKey);
-    if (state === "SIGNING" && owner === input.sagaId) {
+  } else if (input.action === "UNLOCK") {
+    if (sagaId) compensated.add(sagaKey);
+    if (state === "SIGNING" && (!sagaId || !owner || owner === sagaId)) {
       locks.delete(id);
       states.set(id, "AGREED");
     }
   } else if (input.action === "ACTIVATE") {
-    if (owner && owner !== input.sagaId)
+    if (owner && sagaId && owner !== sagaId)
       return send(409, "SIGNING_ATTEMPT_CLOSED");
     if (state === "SIGNING") states.set(id, "ACTIVE");
     else if (state !== "ACTIVE") return send(409, "CONTRACT_NOT_AGREED");
   } else {
-    return send(400, "INVALID_TRANSITION");
+    return send(400, "INVALID_OPTION:action");
   }
   if (stateFile)
     writeFileSync(
       stateFile,
       JSON.stringify({
         states: Object.fromEntries(states),
+        versions: Object.fromEntries(versions),
         locks: Object.fromEntries(locks),
         compensated: [...compensated],
       }),
     );
-  return send(200, {
-    id,
-    status: states.get(id),
-    snapshot: snapshots(id),
-    signing: setup(id),
-  });
+  return send(200, contractView(id));
 });
 async function getActor(req) {
   try {
@@ -273,6 +315,6 @@ server.listen(
   process.env.MOCK_CONTRACT_HOST ?? "127.0.0.1",
   () =>
     console.log(
-      "TV2 fake contract: http://127.0.0.1:3902/__fixtures (local test tokens only)",
+      "Contract service mock: http://127.0.0.1:3902/__fixtures (local test tokens only)",
     ),
 );

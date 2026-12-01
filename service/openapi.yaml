@@ -121,7 +121,7 @@ paths:
   /signing-sessions/contracts/{contractId}/setup:
     get:
       tags: [signing-sessions]
-      summary: Read contract state and ordered signers from the contract service
+      summary: Read contract state and ordered signers from the contract service (`GET /contracts/{id}` and `/package`)
       parameters:
         - {
             name: contractId,
@@ -132,7 +132,7 @@ paths:
       responses:
         "200":
           {
-            description: "Setup with title, status, signers and optional documentId",
+            description: "Setup with title, status, signers derived from contract signers/signing members, and optional documentId",
           }
         "403":
           { description: "Access denied by contract or missing signing:sign" }
@@ -140,7 +140,7 @@ paths:
   /signing-sessions/contracts/{contractId}/document:
     post:
       tags: [documents]
-      summary: Generate a PDF from the contract snapshot provided by the contract service
+      summary: Generate a PDF from the contract package snapshot (`GET /contracts/{id}/package`)
       parameters:
         - {
             name: contractId,
@@ -224,7 +224,7 @@ paths:
           description: "VALIDATION_FAILED"
         "409":
           $ref: "#/components/responses/Problem"
-          description: "CONTRACT_NOT_AGREED, SIGNING_ALREADY_EXISTS"
+          description: "CONTRACT_NOT_AGREED, INVALID_TRANSITION, VERSION_CONFLICT, SIGNING_ALREADY_EXISTS"
         "503":
           $ref: "#/components/responses/Problem"
           description: "SAGA_COMPENSATED, SAGA_COMPENSATION_PENDING, CONTRACT_SERVICE_NOT_CONFIGURED"
