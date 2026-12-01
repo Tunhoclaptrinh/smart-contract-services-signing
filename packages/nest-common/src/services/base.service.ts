@@ -21,7 +21,7 @@ import {
 } from "../utils/query-builder";
 import { stampedName, toCsv } from "../utils/csv";
 import { toXlsx } from "../utils/xlsx";
-import { can, scopeOf } from "../permissions";
+import { can, isRecordVisible } from "../permissions";
 import type { Actor, Field, Resource, RecordEntity } from "../types";
 import { repoRoot } from "../paths";
 import { fold } from "../listing";
@@ -85,13 +85,13 @@ export class BaseService {
     if (def.managedOrigins?.includes(String(item.origin)))
       throw new ForbiddenException("MANAGED_RECORD");
   }
-  private visible(name: string, item: RecordEntity, actor: Actor) {
-    return (
-      scopeOf(actor.role, `${name}:read`) === "all" ||
-      (name === "organizations"
-        ? item.id === actor.organizationId
-        : item.organizationId === actor.organizationId)
-    );
+  private visible(
+    name: string,
+    item: RecordEntity,
+    actor: Actor,
+    operation: Operation = "read",
+  ) {
+    return isRecordVisible(name, operation, item, actor);
   }
   /**
    * A company administrator manages only the business accounts of its own company: checked on
@@ -269,6 +269,7 @@ export class BaseService {
     def: Resource,
     query: Record<string, unknown>,
     actor: Actor,
+    operation: Operation = "read",
   ) {
     const conditions = parseFilterConditions(
       query.filters,
@@ -280,7 +281,7 @@ export class BaseService {
     if (query.sortOrder && !["asc", "desc"].includes(String(query.sortOrder)))
       throw new BadRequestException("INVALID_SORT");
     const scope = (await this.repo.list(def.name)).filter((x) =>
-      this.visible(def.name, x, actor),
+      this.visible(def.name, x, actor, operation),
     );
     let items = scope.filter((x) =>
       conditions.every((c) => meets(x[c.field], c, fold)),
@@ -404,6 +405,7 @@ export class BaseService {
       id: randomUUID(),
       version: 1,
       organizationId: actor.organizationId,
+      createdBy: actor.id,
       createdAt: now,
       updatedAt: now,
     };
@@ -454,9 +456,11 @@ export class BaseService {
       name,
       (items) => {
         const i = items.findIndex(
-          (x) => x.id === id && this.visible(name, x, actor),
+          (x) => x.id === id && this.visible(name, x, actor, "read"),
         );
-        if (i < 0) throw new NotFoundException();
+        if (i < 0) throw new NotFoundException("RECORD_NOT_FOUND");
+        if (!this.visible(name, items[i], actor, "update"))
+          throw new ForbiddenException("PERMISSION_DENIED");
         this.assertUnmanaged(def, items[i]);
         if (items[i].version !== expected)
           throw new ConflictException("VERSION_CONFLICT");
@@ -487,9 +491,11 @@ export class BaseService {
       name,
       (items) => {
         const index = items.findIndex(
-          (x) => x.id === id && this.visible(name, x, actor),
+          (x) => x.id === id && this.visible(name, x, actor, "read"),
         );
-        if (index < 0) throw new NotFoundException();
+        if (index < 0) throw new NotFoundException("RECORD_NOT_FOUND");
+        if (!this.visible(name, items[index], actor, "delete"))
+          throw new ForbiddenException("PERMISSION_DENIED");
         this.assertUnmanaged(def, items[index]);
         items.splice(index, 1);
       },
@@ -587,8 +593,10 @@ export class BaseService {
           : undefined;
       const { errors, data } = this.fieldErrors(def, row, Boolean(target));
       errors.push(...(await this.referenceErrors(def, data, cache)));
-      if (target && !this.visible(def.name, target, actor))
+      if (target && !this.visible(def.name, target, actor, "read"))
         errors.push("RECORD_NOT_FOUND");
+      else if (target && !this.visible(def.name, target, actor, "import"))
+        errors.push("PERMISSION_DENIED");
       else if (target && def.managedOrigins?.includes(String(target.origin)))
         errors.push("MANAGED_RECORD");
       if (
@@ -742,7 +750,7 @@ export class BaseService {
     const header = String(query.header ?? "key");
     if (!["key", "label"].includes(header))
       throw new BadRequestException("INVALID_HEADER");
-    let items = (await this.query(def, query, actor)).items;
+    let items = (await this.query(def, query, actor, "export")).items;
     if (query.limit !== undefined) {
       const limit = Number(query.limit);
       const page = Number(query.page ?? 1);
@@ -850,9 +858,11 @@ export class BaseService {
       (items) => {
         for (const id of ids) {
           const item = items.find(
-            (x) => x.id === id && this.visible(name, x, actor),
+            (x) => x.id === id && this.visible(name, x, actor, "read"),
           );
           if (!item) throw new NotFoundException("RECORD_NOT_FOUND");
+          if (!this.visible(name, item, actor, "delete"))
+            throw new ForbiddenException("PERMISSION_DENIED");
           this.assertUnmanaged(def, item);
         }
         for (let i = items.length - 1; i >= 0; i--)

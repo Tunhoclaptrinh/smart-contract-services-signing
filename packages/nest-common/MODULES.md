@@ -27,7 +27,7 @@ gốc.
 | Tệp | Làm gì | Dùng |
 | --- | --- | --- |
 | `auth-token.ts` | JWT RS256: identity ký bằng `JWT_PRIVATE_KEY`, công bố `publicJwks()`; nơi khác kiểm bằng `JWT_PUBLIC_KEY` hoặc `JWKS_URL` (tự tải lại khi gặp `kid` lạ, gộp các lượt gọi đồng thời thành một request JWKS); dev tự sinh khoá ở `.data-jwt` (production chỉ khi `JWT_GENERATE_KEY=true`); `JwtAuthGuard` đặt `req.user` từ claims, không gọi identity | `signActorToken`, `verifyActorTokenAsync`, `JwtAuthGuard`, `publicJwks` |
-| `permissions.ts` | Ma trận quyền từ `packages/contracts/permissions.json`, phạm vi `all`/`own` | `@RequirePermission("x:read")`, `can(role, key)`, `scopeOf` |
+| `permissions.ts` | Ma trận quyền từ `packages/contracts/permissions.json`, kiểm schema ngay lúc khởi động (`validatePermissionMatrix`, `loadPermissionMatrix`, `reloadPermissions`), phạm vi `all`/`org`/`own`/`assigned` và quy tắc bản ghi `recordScopes` (`isRecordVisible`); sửa được trực tiếp qua `permissions.json` mà không đổi mã; mỗi service chỉ sửa mục resource mình sở hữu | `@RequirePermission("x:read")`, `can(role, key)`, `scopeOf`, `isRecordVisible` |
 | `roles.ts`, `guards/roles.guard.ts`, `decorators/*` | Vai trò, `@Public()`, `@Roles()`, `@CurrentUser()`, `@TenantId()` | decorator trên controller |
 | `permissions.controller.ts` | `GET /permissions`: xem ma trận quyền (cần `permissions:read`) | thêm vào module |
 
@@ -74,12 +74,13 @@ Toán tử theo kiểu: chuỗi `eq ne in nin contains startsWith isNull`; số 
 
 | Tệp | Làm gì |
 | --- | --- |
-| `services/base.service.ts` | Toàn bộ luật trên: phạm vi tổ chức, quyền theo thao tác, kiểm trường, tham chiếu, trùng `unique`, nhật ký |
+| `services/base.service.ts` | Toàn bộ luật trên: phạm vi tổ chức và từng bản ghi theo `isRecordVisible` (`all`/`org`/`own`/`assigned`, lọc ngay ở danh sách/xuất, chi tiết ngoài phạm vi trả `404 RECORD_NOT_FOUND`, sửa/xoá ngoài phạm vi `update`/`delete` trả `403 PERMISSION_DENIED`), quyền theo thao tác, kiểm trường, tham chiếu, trùng `unique`, nhật ký |
 | `controllers/base.controller.ts` | Route; `columns`, `export`, `template` khai báo trước `:id` |
 | `dto/resource.dto.ts` | DTO lớp 1 (hình dạng): `ListQueryDto`, `ExportQueryDto`, `ImportBodyDto`, `BulkDeleteDto`, `TemplateQueryDto` |
 | `utils/query-builder.ts` | `parseFilterConditions`, `meets`, `operatorsFor`, `compareCells` (thứ tự tiếng Việt) |
 | `utils/csv.ts`, `utils/csv-parse.ts`, `utils/xlsx.ts` | Ghi CSV (BOM, chống chèn công thức `safeCell`), đọc CSV RFC 4180, ghi XLSX; `attachmentHeader`, `stampedName` |
-| `field-validation.ts` | `fieldProblem`, `draftProblems` (trần phạt `PENALTY_CAP_EXCEEDS_LEGAL_LIMIT`), `invoiceProblems`: luật trường và hồ sơ, **cùng bản** với `@scw/contracts` ở web |
+| `field-validation.ts` | `fieldProblem`, `draftProblems` (trần phạt `PENALTY_CAP_EXCEEDS_LEGAL_LIMIT`), `invoiceProblems`: luật trường, kiểm tiền đồng nguyên qua `money.ts` (`valueVnd`/`amountVnd` chuẩn, giữ `valueMillion`/`amountMillion` chuyển tiếp), **cùng bản** với `@scw/contracts` ở web |
+| `money.ts` | Quy ước tiền đồng nguyên (`packages/contracts/schemas/money-vnd.v1.json`, chuỗi `"0"` hoặc `/^[1-9]\d*$/` như `"1000000000"`, không dùng số thực hay đơn vị triệu); hàm dùng chung `parseVnd`, `compareVnd`, `addVnd`, `subtractVnd`, `multiplyVndByRate`, `multiplyVndByPercent`, `millionToVnd`, `formatVnd` (`full`/`compact`/`million` theo `vi`/`en`), `tryFormatVnd`, **cùng bản** với `@scw/contracts` ở web |
 | `listing.ts` | Engine danh sách trong bộ nhớ cho dữ liệu không qua `/resources` (dữ liệu mẫu, luồng); cùng ý nghĩa `contains`/`gte`/`lte` |
 
 ## Định dạng lỗi
@@ -109,9 +110,9 @@ Toán tử theo kiểu: chuỗi `eq ne in nin contains startsWith isNull`; số 
 | ≥ 1 Exception Filter | `AllExceptionsFilter` |
 | Kiểm nhiều lớp | pipe (hình dạng) → `BaseService` (luật trường, tham chiếu, trùng, quyền, phạm vi) |
 | Phân trang máy chủ (LT-04) | `GET /resources/:r` (`limit` ≤ 100) |
-| Schema dùng chung web–server (đề 4) | `GET /resources` + `fieldProblem` cùng bản ở `@codecash/contracts` |
+| Schema dùng chung web–server (đề 4) | `GET /resources` + `fieldProblem` cùng bản ở `@scw/contracts` |
 
 ## Test
 
-`packages/nest-common/test/*.test.mjs` (chạy trên `dist`, `pnpm test`): `problem`, `list-engine`,
+`packages/nest-common/test/*.test.mjs` (chạy trên `dist`, `pnpm test`): `problem`, `money`, `permissions`, `list-engine`,
 `import`, `export`, `auth-token`, `service-client`, `idempotency`, `events`, `outbox`; `postgres.test.mjs` chạy khi có `DATABASE_URL`.

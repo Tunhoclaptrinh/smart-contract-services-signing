@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "scw:contract-package:v1",
-  "title": "Signed contract package v1 (draft: TV2 and TV3 write it, TV4 approves, by 28/11)",
-  "description": "The immutable snapshot execution receives in contract.activated. The only contract between contract/signing and execution. Money is a string of whole VND.",
+  "title": "Signed contract package v1",
+  "description": "The immutable snapshot execution receives in contract.activated. The only contract between contract/signing and execution. Money is a canonical non-negative integer string of whole VND (e.g. \"1000000000\"), matching scw:money-vnd:v1 — never float or millions.",
   "type": "object",
   "required": [
     "schema",
@@ -36,7 +36,11 @@
           "type": "string",
           "examples": ["GOODS", "SERVICE", "SOFTWARE", "MAINTENANCE"]
         },
-        "valueVnd": { "type": "string", "pattern": "^[0-9]+$" },
+        "valueVnd": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]*)$",
+          "description": "Total contract value in whole VND (scw:money-vnd:v1), e.g. \"1000000000\"."
+        },
         "start": { "type": "string", "format": "date" },
         "end": { "type": "string", "format": "date" },
         "approvalPolicy": { "type": "string" },
@@ -76,7 +80,11 @@
             "type": "string",
             "pattern": "^[0-9]+(\\.[0-9]{1,2})?$"
           },
-          "plannedVnd": { "type": "string", "pattern": "^[0-9]+$" },
+          "plannedVnd": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9][0-9]*)$",
+            "description": "Milestone planned amount in whole VND (scw:money-vnd:v1)."
+          },
           "requiredEvents": { "type": "array", "items": { "type": "string" } },
           "approvalRoles": { "type": "array", "items": { "type": "string" } },
           "graceDays": { "type": "integer", "minimum": 0 },
@@ -146,7 +154,11 @@
         },
         "name": { "type": "string" },
         "taxCode": { "type": "string" },
-        "approvalLimitVnd": { "type": "string" }
+        "approvalLimitVnd": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]*)$",
+          "description": "Approval threshold in whole VND (scw:money-vnd:v1)."
+        }
       }
     }
   }

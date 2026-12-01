@@ -18,6 +18,7 @@ import { AllExceptionsFilter } from "./filters/all-exceptions.filter";
 import { LoggingInterceptor } from "./interceptors/logging.interceptor";
 import { TransformInterceptor } from "./interceptors/transform.interceptor";
 import { repoRoot } from "./paths";
+import { reloadPermissions } from "./permissions";
 import { createValidationPipe } from "./problem";
 import { Repository } from "./repository";
 import { BaseService } from "./services/base.service";
@@ -46,6 +47,7 @@ export async function bootstrapService(options: ServiceOptions) {
   loadEnv({ path: resolve(process.env.REPO_ROOT, ".env"), quiet: true });
   process.env.SERVICE_NAME ??= options.name;
   process.chdir(process.env.REPO_ROOT);
+  reloadPermissions();
 
   const app = await NestFactory.create<NestExpressApplication>(options.module);
   app.useBodyParser("json", { limit: "4mb" });

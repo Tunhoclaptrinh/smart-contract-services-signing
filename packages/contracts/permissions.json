@@ -395,48 +395,48 @@
         {
           "key": "contract-drafts:read",
           "grants": {
-            "CONTRACT_OWNER": "org",
-            "LEGAL_REVIEWER": "org",
+            "CONTRACT_OWNER": "own",
+            "LEGAL_REVIEWER": "own",
             "SYSTEM_ADMIN": "all"
           }
         },
         {
           "key": "contract-drafts:create",
           "grants": {
-            "CONTRACT_OWNER": "org",
-            "LEGAL_REVIEWER": "org",
+            "CONTRACT_OWNER": "own",
+            "LEGAL_REVIEWER": "own",
             "SYSTEM_ADMIN": "all"
           }
         },
         {
           "key": "contract-drafts:update",
           "grants": {
-            "CONTRACT_OWNER": "org",
-            "LEGAL_REVIEWER": "org",
+            "CONTRACT_OWNER": "own",
+            "LEGAL_REVIEWER": "own",
             "SYSTEM_ADMIN": "all"
           }
         },
         {
           "key": "contract-drafts:delete",
           "grants": {
-            "CONTRACT_OWNER": "org",
-            "LEGAL_REVIEWER": "org",
+            "CONTRACT_OWNER": "own",
+            "LEGAL_REVIEWER": "own",
             "SYSTEM_ADMIN": "all"
           }
         },
         {
           "key": "contract-drafts:import",
           "grants": {
-            "CONTRACT_OWNER": "org",
-            "LEGAL_REVIEWER": "org",
+            "CONTRACT_OWNER": "own",
+            "LEGAL_REVIEWER": "own",
             "SYSTEM_ADMIN": "all"
           }
         },
         {
           "key": "contract-drafts:export",
           "grants": {
-            "CONTRACT_OWNER": "org",
-            "LEGAL_REVIEWER": "org",
+            "CONTRACT_OWNER": "own",
+            "LEGAL_REVIEWER": "own",
             "SYSTEM_ADMIN": "all"
           }
         },
@@ -628,5 +628,17 @@
         }
       ]
     }
-  ]
+  ],
+  "recordScopes": {
+    "organizations": {
+      "orgFields": ["id"]
+    },
+    "contract-drafts": {
+      "orgFields": ["organizationId"],
+      "ownerFields": ["createdBy", "ownerId"],
+      "memberFields": ["members", "signers"],
+      "memberIdKeys": ["userId", "id"],
+      "assignedFields": ["assignedTo", "assigneeId", "duties"]
+    }
+  }
 }

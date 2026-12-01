@@ -1,3 +1,10 @@
+import {
+  compareVnd,
+  MAX_CONTRACT_VND,
+  millionToVnd,
+  tryParseVnd,
+} from "./money";
+
 /** Shared field constraints used by API validation and inline form feedback. */
 export interface FieldRule {
   key: string;
@@ -84,9 +91,30 @@ export const LEGAL_PENALTY_CAP_PCT = "8";
 export const PAYMENT_TERM_MAX_DAYS = 180;
 export const LATE_PAYMENT_RATE_MAX_PCT = "100";
 
+function validPositiveVnd(value: unknown, maxVnd = MAX_CONTRACT_VND): boolean {
+  const amount = tryParseVnd(value);
+  return (
+    amount !== null &&
+    compareVnd(amount, "0") > 0 &&
+    compareVnd(amount, maxVnd) <= 0
+  );
+}
+
+function validPositiveMillion(
+  value: unknown,
+  maxVnd = MAX_CONTRACT_VND,
+): boolean {
+  try {
+    return validPositiveVnd(millionToVnd(value), maxVnd);
+  } catch {
+    return false;
+  }
+}
+
 export function draftProblems(input: {
   title: string;
-  valueMillion: string;
+  valueVnd?: unknown;
+  valueMillion?: string;
   startDate: string;
   endDate: string;
   graceDays: number;
@@ -99,8 +127,14 @@ export function draftProblems(input: {
   if (typeof input.title !== "string" || !input.title.trim())
     errors.title = "TITLE_REQUIRED";
   else if (input.title.trim().length > 250) errors.title = "INVALID_TITLE";
-  if (!exactDecimal(input.valueMillion, "1000000", true))
-    errors.valueMillion = "INVALID_VALUE";
+  if (input.valueVnd !== undefined) {
+    if (!validPositiveVnd(input.valueVnd)) errors.valueVnd = "INVALID_VALUE";
+  } else if (input.valueMillion !== undefined) {
+    if (!validPositiveMillion(input.valueMillion))
+      errors.valueMillion = "INVALID_VALUE";
+  } else {
+    errors.valueVnd = "INVALID_VALUE";
+  }
   if (!validIsoDate(input.startDate)) errors.startDate = "INVALID_DATES";
   if (
     !validIsoDate(input.endDate) ||
@@ -159,6 +193,7 @@ export function invoiceProblems(input: {
   number?: unknown;
   issueDate?: unknown;
   sellerTaxCode?: unknown;
+  amountVnd?: unknown;
   amountMillion?: unknown;
 }): Record<string, string> {
   const errors: Record<string, string> = {};
@@ -175,7 +210,14 @@ export function invoiceProblems(input: {
     typeof input.sellerTaxCode === "string" ? input.sellerTaxCode.trim() : "";
   if (!/^(\d{10}(-\d{3})?|\d{12})$/.test(taxCode))
     errors.sellerTaxCode = "INVOICE_TAX_CODE_INVALID";
-  if (!exactDecimal(input.amountMillion, "1000000", true))
-    errors.amountMillion = "INVOICE_AMOUNT_INVALID";
+  if (input.amountVnd !== undefined) {
+    if (!validPositiveVnd(input.amountVnd))
+      errors.amountVnd = "INVOICE_AMOUNT_INVALID";
+  } else if (input.amountMillion !== undefined) {
+    if (!validPositiveMillion(input.amountMillion))
+      errors.amountMillion = "INVOICE_AMOUNT_INVALID";
+  } else {
+    errors.amountVnd = "INVOICE_AMOUNT_INVALID";
+  }
   return errors;
 }
