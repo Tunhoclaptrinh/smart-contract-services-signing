@@ -69,8 +69,8 @@ sequenceDiagram
   G->>I: (khi gặp kid lạ) GET /.well-known/jwks.json
   G->>G: lớp 1: kiểm chữ ký bằng khoá công khai, hạn
   G->>S: chuyển tiếp, giữ x-request-id
-  S->>S: lớp 2: JwtAuthGuard + @RequirePermission (permissions.json)
-  S->>S: lớp 3: phạm vi dữ liệu (tổ chức, thành viên hợp đồng)
+  S->>S: lớp 2: JwtAuthGuard + @RequirePermission (permissions.json kiểm schema khi khởi động)
+  S->>S: lớp 3: phạm vi all / org / own / assigned theo recordScopes (lọc từ danh sách)
   S-->>W: { success, data, requestId } hoặc problem+json
 ```
 
@@ -78,7 +78,10 @@ Chỉ identity giữ khoá riêng; gateway và service khác **không gọi iden
 chữ ký bằng khoá công khai lấy từ JWKS (`JwtAuthGuard` trong chassis). Gọi giữa service dùng
 `ServiceClient` (timeout, thử lại, 503/504; `MODULES.md`).
 Riêng identity kiểm thêm tài khoản còn hoạt động và `tokenVersion` (thu hồi khi đổi mật khẩu,
-đăng xuất, khoá).
+đăng xuất, khoá). Phân quyền theo bản ghi (`contract-drafts` dùng `own` cho `CONTRACT_OWNER` và
+`LEGAL_REVIEWER` thay vì `org`) được cấu hình ngay trong `packages/contracts/permissions.json` qua
+`grants` và `recordScopes` (mỗi service chỉ sửa mục của resource mình sở hữu), được kiểm schema
+ngay khi khởi động và lọc trực tiếp ở tầng danh sách (`BaseService`).
 
 ## 4. Luồng nghiệp vụ chính
 
@@ -132,6 +135,7 @@ flowchart LR
 | Đầu vào | DTO + `ValidationPipe` toàn cục; CRUD chung kiểm theo `resources.json` | `dto/`, `BaseService` |
 | Danh sách | `/resources/:r` có lọc theo toán tử, cột, facets, nhập, xuất | `MODULES.md` |
 | Lần vết | `x-request-id` từ gateway đi qua mọi service | `bootstrap.ts` |
+| Tiền tệ | Chuỗi số nguyên đồng đầy đủ (`"1000000000"`, schema `money-vnd.v1.json`), tính bằng `BigInt`, hiển thị qua `money.ts` | `money.ts`, `schemas/money-vnd.v1.json` |
 | Nhật ký | ghi qua `Repository.mutate/transact` (chuỗi băm) | `repository.ts` |
 | Dữ liệu | một schema mỗi service (`PG_SCHEMA`), `STORAGE_DRIVER=file` khi test | `postgres-store.ts` |
 

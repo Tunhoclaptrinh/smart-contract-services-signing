@@ -328,6 +328,6 @@ Chạy trước (tắt cơ chế bằng `RESILIENCE_ENABLED=false`) và sau, cù
 | 005 | Saga điều phối tập trung + outbox, thay vì choreography |
 | 006 | Engine quyết định nằm sau một hợp đồng API, thay được (hiện là engine Python); thay engine thì chạy bóng và so bộ kiểm hồi quy trước khi bật |
 | 010 | Ký và xác minh là một service: mọi lời gọi tới nhà cung cấp ký, kiểm thu hồi, dấu thời gian, tra cứu hoá đơn đi qua đây; xác minh chứng từ bất đồng bộ |
-| 007 | Tiền là chuỗi số nguyên đồng, không dùng số thực; dữ liệu mẫu (đơn vị triệu) quy đổi lúc nạp (D3, D4) |
+| 007 | Tiền là chuỗi số nguyên đồng đầy đủ (`packages/contracts/schemas/money-vnd.v1.json`, ví dụ `"1000000000"`), không dùng số thực, không lưu theo triệu; tính toán và hiển thị dùng chung `money.ts` (`BigInt`); dữ liệu mẫu (đơn vị triệu) quy đổi sang đồng lúc nạp (D3, D4) |
 | 008 | Bộ dữ liệu của bài toán gốc chỉ là dữ liệu mẫu và bộ kiểm hồi quy, không phải đầu vào của sản phẩm (D1, D2) |
 | 009 | Không giữ tiền: hệ thống tạo và gửi lệnh chi, ngân hàng của bên mua chuyển tiền (P7) |

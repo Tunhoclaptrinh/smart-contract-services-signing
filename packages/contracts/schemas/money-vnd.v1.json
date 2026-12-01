@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "scw:money-vnd:v1",
+  "title": "Vietnamese Dong (VND) monetary amount v1",
+  "description": "Canonical representation of money across all SCW services and the web app: a non-negative whole-integer string in VND (e.g. \"1000000000\" for 1 billion VND, \"0\" for zero). Never store floats, decimals, or million-VND scaled numbers; compute with BigInt or exact decimal arithmetic (packages/nest-common/src/money.ts and web @scw/contracts).",
+  "type": "string",
+  "pattern": "^(?:0|[1-9][0-9]*)$",
+  "examples": ["0", "500000", "1000000000"]
+}

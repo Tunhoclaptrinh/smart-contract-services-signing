@@ -24,6 +24,7 @@ export * from "./permissions";
 export * from "./roles";
 export * from "./types";
 export * from "./field-validation";
+export * from "./money";
 export * from "./problem";
 export * from "./listing";
 export * from "./services/base.service";

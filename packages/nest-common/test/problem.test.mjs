@@ -10,6 +10,7 @@ import {
   Repository,
   ValidationProblem,
   draftProblems,
+  invoiceProblems,
   flattenValidationErrors,
   problemBody,
   toFieldIssue,
@@ -141,10 +142,10 @@ test("import refuses the file with every problem and its row", async () => {
   assert.equal((await repo.list("organizations")).length, 0);
 });
 
-test("draftProblems enforces legal penalty cap with PENALTY_CAP_EXCEEDS_LEGAL_LIMIT", () => {
+test("draftProblems enforces legal penalty cap and whole VND money bounds", () => {
   const valid = draftProblems({
     title: "Service Contract",
-    valueMillion: "100",
+    valueVnd: "1000000000",
     startDate: "2026-01-01",
     endDate: "2026-12-31",
     graceDays: 3,
@@ -155,12 +156,44 @@ test("draftProblems enforces legal penalty cap with PENALTY_CAP_EXCEEDS_LEGAL_LI
 
   const invalid = draftProblems({
     title: "Service Contract",
-    valueMillion: "100",
+    valueVnd: "0",
     startDate: "2026-01-01",
     endDate: "2026-12-31",
     graceDays: 3,
     penaltyRatePct: "0.5",
     maxPenaltyPct: "8.01",
   });
+  assert.equal(invalid.valueVnd, "INVALID_VALUE");
   assert.equal(invalid.maxPenaltyPct, "PENALTY_CAP_EXCEEDS_LEGAL_LIMIT");
+
+  const overMax = draftProblems({
+    title: "Service Contract",
+    valueVnd: "1000000000001",
+    startDate: "2026-01-01",
+    endDate: "2026-12-31",
+    graceDays: 3,
+    penaltyRatePct: "0.5",
+    maxPenaltyPct: "8",
+  });
+  assert.equal(overMax.valueVnd, "INVALID_VALUE");
+
+  const legacy = draftProblems({
+    title: "Service Contract",
+    valueMillion: "100",
+    startDate: "2026-01-01",
+    endDate: "2026-12-31",
+    graceDays: 3,
+    penaltyRatePct: "0.5",
+    maxPenaltyPct: "8",
+  });
+  assert.deepEqual(legacy, {});
+
+  const invBad = invoiceProblems({
+    symbol: "1C26TAA",
+    number: "00000001",
+    issueDate: "2026-03-01",
+    sellerTaxCode: "0101234567",
+    amountVnd: "100.5",
+  });
+  assert.equal(invBad.amountVnd, "INVOICE_AMOUNT_INVALID");
 });
