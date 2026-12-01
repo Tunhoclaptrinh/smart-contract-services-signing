@@ -64,6 +64,10 @@ export async function renderContractPdf(
   const contract = snapshot?.contract;
   const title = contract?.title ?? "Hợp đồng mô phỏng";
   pdf.setTitle(title);
+  if (snapshot?.ruleSet && snapshot.parties)
+    pdf.setSubject(
+      `${snapshot.parties.buyer.name} — ${snapshot.parties.supplier.name} · ${snapshot.ruleSet.id}@${snapshot.ruleSet.version}`,
+    );
   line("HỢP ĐỒNG", 17);
   line(title, 14);
   line(`Mã hợp đồng: ${contract?.code ?? contractId}`);
@@ -77,6 +81,10 @@ export async function renderContractPdf(
     line(`Giá trị hợp đồng: ${contract.valueVnd} VND`);
     line(`Thời hạn: ${contract.start} đến ${contract.end}`);
     line(`Chính sách phê duyệt chi: ${contract.approvalPolicy}`);
+    if (snapshot?.ruleSet)
+      line(
+        `Bộ luật: ${snapshot.ruleSet.id} · phiên bản ${snapshot.ruleSet.version}`,
+      );
     if (contract.legalProfile) line(`Hồ sơ pháp lý: ${contract.legalProfile}`);
   }
   if (snapshot?.milestones?.length) {

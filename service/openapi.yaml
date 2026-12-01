@@ -137,6 +137,9 @@ paths:
         "403":
           { description: "Access denied by contract or missing signing:sign" }
         "404": { description: "CONTRACT_NOT_FOUND" }
+        "409":
+          $ref: "#/components/responses/Problem"
+          description: "CONTRACT_PACKAGE_INCOMPLETE with errors[].field; PARTY_NAME_UNAVAILABLE or RULE_SET_UNAVAILABLE propagated from contract"
   /signing-sessions/contracts/{contractId}/document:
     post:
       tags: [documents]
@@ -155,7 +158,9 @@ paths:
             description: "Access denied by contract or missing documents:upload",
           }
         "404": { description: "CONTRACT_NOT_FOUND" }
-        "409": { description: "CONTRACT_PACKAGE_REQUIRED" }
+        "409":
+          $ref: "#/components/responses/Problem"
+          description: "CONTRACT_PACKAGE_REQUIRED before agreement; CONTRACT_PACKAGE_INCOMPLETE with missing field paths; PARTY_NAME_UNAVAILABLE or RULE_SET_UNAVAILABLE from contract. No PDF is created on failure."
   /signing-sessions/{id}/steps/{n}/challenge:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -210,6 +215,10 @@ paths:
     post:
       tags: [signing-sessions]
       summary: Start a signing session (Saga S1 with reverse compensation)
+      description: >
+        Validate parties, ruleSet and all required package sections from contract before LOCK.
+        Repeat validation after LOCK to detect changed or incomplete data; failures after LOCK
+        run reverse compensation. Organization names and rule releases are never synthesized.
       requestBody:
         required: true
         content:
@@ -224,7 +233,7 @@ paths:
           description: "VALIDATION_FAILED"
         "409":
           $ref: "#/components/responses/Problem"
-          description: "CONTRACT_NOT_AGREED, INVALID_TRANSITION, VERSION_CONFLICT, SIGNING_ALREADY_EXISTS"
+          description: "CONTRACT_NOT_AGREED, INVALID_TRANSITION, VERSION_CONFLICT, SIGNING_ALREADY_EXISTS, CONTRACT_PACKAGE_INCOMPLETE (errors[].field identifies missing data), PARTY_NAME_UNAVAILABLE, RULE_SET_UNAVAILABLE"
         "503":
           $ref: "#/components/responses/Problem"
           description: "SAGA_COMPENSATED, SAGA_COMPENSATION_PENDING, CONTRACT_SERVICE_NOT_CONFIGURED"
@@ -357,7 +366,10 @@ paths:
           description: "NOT_ASSIGNED_SIGNER (BR-A09)"
         "409":
           $ref: "#/components/responses/Problem"
-          description: "NOT_YOUR_TURN, ALREADY_SIGNED, SIGNING_CHANGES_REQUIRED, DOCUMENT_CHANGED, IMAGE_NOT_ALLOWED, INVALID_SIGNATURE_PROOF (BR-A09, BR-A10)"
+          description: "NOT_YOUR_TURN, ALREADY_SIGNED, SIGNING_CHANGES_REQUIRED, DOCUMENT_CHANGED, IMAGE_NOT_ALLOWED, INVALID_SIGNATURE_PROOF (BR-A09, BR-A10); CONTRACT_PACKAGE_INCOMPLETE for a corrupt frozen snapshot. Session is cancelled, saga failure recorded, and UNLOCK confirmed before returning the package error."
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: "SAGA_COMPENSATION_PENDING: corrupt activation cancelled and durable UNLOCK compensation queued for retry. This is not PENDING_PROVIDER."
   /verifications:
     post:
       tags: [verifications]
@@ -425,6 +437,15 @@ paths:
                 properties:
                   success: { type: boolean }
                   requestId: { type: string }
+              errors:
+                type: array
+                description: Field paths for CONTRACT_PACKAGE_INCOMPLETE, including parties.buyer.name, parties.supplier.name, ruleSet, ruleSet.id or ruleSet.version.
+                items:
+                  type: object
+                  required: [field, code]
+                  properties:
+                    field: { type: string, example: ruleSet }
+                    code: { type: string, example: REQUIRED }
                   data:
                     type: object
                     required: [status, sha256]
@@ -449,6 +470,8 @@ components:
   schemas:
     CreateSigningSession:
       type: object
+      additionalProperties: false
+      description: Snapshot data is read exclusively from the contract service.
       required: [contractId]
       properties:
         contractId: { type: string }

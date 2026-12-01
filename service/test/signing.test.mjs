@@ -51,15 +51,15 @@ const deviceSetup = {
       id: deviceContractId,
       code: deviceContractId,
       title: "Bàn giao và lắp đặt thiết bị",
-      type: "SERVICE",
+      type: "GOODS_SUPPLY",
       valueVnd: "1000000",
       start: "2026-11-01",
       end: "2026-12-31",
-      approvalPolicy: "DEFAULT",
+      approvalPolicy: "SINGLE_BUYER_APPROVAL",
     },
     parties: {
-      buyer: { id: "ORG-BUYER", name: "Bên mua" },
-      supplier: { id: "ORG-SUPPLIER", name: "Nhà cung cấp" },
+      buyer: { id: "ORG-BUYER", name: "Nova An Business JSC" },
+      supplier: { id: "ORG-SUPPLIER", name: "Phú Minh Technology JSC" },
     },
     milestones: [
       {
@@ -73,7 +73,7 @@ const deviceSetup = {
       },
     ],
     members: [{ userId: "u-buyer", side: "BUYER", duty: "REPRESENTATIVE" }],
-    ruleSet: { id: "fake-rules", version: "1.0.0" },
+    ruleSet: { id: "R_GOODS_STD", version: "1.0.0" },
   },
 };
 let allowDeviceActivation = false;
@@ -153,10 +153,16 @@ function mockContractRecord(id) {
           title: fixture.title ?? id,
         },
         parties: {
-          buyer: { id: fixture.organizationId ?? "ORG-BUYER" },
-          supplier: { id: fixture.supplierId ?? "ORG-SUPPLIER" },
+          buyer: {
+            id: fixture.organizationId ?? "ORG-BUYER",
+            name: "Nova An Business JSC",
+          },
+          supplier: {
+            id: fixture.supplierId ?? "ORG-SUPPLIER",
+            name: "Phú Minh Technology JSC",
+          },
         },
-        ruleSet: undefined,
+        ruleSet: deviceSetup.snapshot.ruleSet,
       },
     };
   }
@@ -178,10 +184,10 @@ function mockContractRecord(id) {
       packageTerms: {
         ...deviceSetup.snapshot,
         parties: {
-          buyer: { id: "ORG-BUYER" },
-          supplier: { id: "ORG-SUPPLIER" },
+          buyer: { id: "ORG-BUYER", name: "Nova An Business JSC" },
+          supplier: { id: "ORG-SUPPLIER", name: "Phú Minh Technology JSC" },
         },
-        ruleSet: undefined,
+        ruleSet: deviceSetup.snapshot.ruleSet,
       },
     };
   }
@@ -204,10 +210,11 @@ function mockContractRecord(id) {
         title: `Contract ${id}`,
       },
       parties: {
-        buyer: { id: "ORG-BUYER" },
-        supplier: { id: "ORG-SUPPLIER" },
+        buyer: { id: "ORG-BUYER", name: "Nova An Business JSC" },
+        supplier: { id: "ORG-SUPPLIER", name: "Phú Minh Technology JSC" },
       },
       milestones: deviceSetup.snapshot.milestones,
+      ruleSet: deviceSetup.snapshot.ruleSet,
       members: [
         { userId: "u-buyer", side: "BUYER", duty: "REPRESENTATIVE" },
         { userId: "u-supplier", side: "SUPPLIER", duty: "REPRESENTATIVE" },
@@ -252,6 +259,12 @@ test.before(async () => {
       if (!PACKAGE_STATES.has(contractStates.get(id))) {
         res.writeHead(409, { "Content-Type": "application/problem+json" });
         res.end(JSON.stringify({ status: 409, code: "CONTRACT_NOT_AGREED" }));
+        return;
+      }
+      const packageError = contractFixtures.get(id)?.packageError;
+      if (packageError) {
+        res.writeHead(409, { "Content-Type": "application/problem+json" });
+        res.end(JSON.stringify({ status: 409, code: packageError }));
         return;
       }
       res.writeHead(200, { "Content-Type": "application/json" });
@@ -1707,5 +1720,75 @@ test("Contract API alignment: LOCK/ACTIVATE send {action, version} without sagaI
   for (const call of unlockCalls) {
     assert.deepEqual(call.bodyKeys, ["action", "version"]);
     assert.match(call.idempotencyKey, /:COMPENSATE_SIGNING$/);
+  }
+});
+
+test("incomplete contract package returns an HTTP 409 before PDF creation or LOCK", async () => {
+  const buyer = tokenFor("u-buyer");
+  for (const [field, invalidate] of [
+    [
+      "parties.buyer.name",
+      (pkg) => {
+        delete pkg.parties.buyer.name;
+      },
+    ],
+    [
+      "ruleSet",
+      (pkg) => {
+        delete pkg.ruleSet;
+      },
+    ],
+  ]) {
+    const contractId = `C-INCOMPLETE-${field}`;
+    const packageTerms = structuredClone(deviceSetup.snapshot);
+    packageTerms.contract.id = contractId;
+    packageTerms.contract.code = contractId;
+    invalidate(packageTerms);
+    contractStates.set(contractId, "AGREED");
+    contractFixtures.set(contractId, {
+      packageTerms,
+      signers: [{ userId: "u-buyer", party: "BUYER" }],
+    });
+    const before = JSON.parse(
+      readFileSync(join(dataDir, "records.json"), "utf8"),
+    ).documents.length;
+    for (const [path, body] of [
+      [`/signing-sessions/contracts/${contractId}/document`, undefined],
+      ["/signing-sessions", { contractId }],
+    ]) {
+      const response = await signingRequest(path, buyer, "POST", body);
+      assert.equal(response.status, 409, await response.clone().text());
+      const problem = await response.json();
+      assert.equal(problem.code, "CONTRACT_PACKAGE_INCOMPLETE");
+      assert.ok(problem.errors.some((issue) => issue.field === field));
+    }
+    assert.equal(contractStates.get(contractId), "AGREED");
+    assert.equal(
+      transitionRequests.some((request) => request.id === contractId),
+      false,
+    );
+    assert.equal(
+      JSON.parse(readFileSync(join(dataDir, "records.json"), "utf8")).documents
+        .length,
+      before,
+    );
+  }
+});
+
+test("contract name/rule availability errors are propagated without creating a saga or LOCK", async () => {
+  const buyer = tokenFor("u-buyer");
+  for (const code of ["PARTY_NAME_UNAVAILABLE", "RULE_SET_UNAVAILABLE"]) {
+    const contractId = `C-${code}`;
+    contractStates.set(contractId, "AGREED");
+    contractFixtures.set(contractId, { packageError: code });
+    const response = await signingRequest("/signing-sessions", buyer, "POST", {
+      contractId,
+    });
+    assert.equal(response.status, 409);
+    assert.equal((await response.json()).code, code);
+    assert.equal(
+      transitionRequests.some((request) => request.id === contractId),
+      false,
+    );
   }
 });

@@ -131,7 +131,6 @@ export interface CreateSigningSessionInput {
     party?: "BUYER" | "SUPPLIER";
     organizationId?: string;
   }>;
-  contractSnapshot?: Partial<ContractPackageV1>;
 }
 
 export interface SignStepInput {
@@ -185,33 +184,72 @@ interface ContractApiView {
   members?: ContractApiMember[];
 }
 
-interface ContractPackageTermsResponse {
-  contract: ContractPackageV1["contract"] & {
-    paymentTermDays?: number | null;
-    latePaymentRatePct?: string | null;
+type ContractPackageTermsResponse = Pick<
+  ContractPackageV1,
+  "contract" | "parties" | "milestones" | "members" | "ruleSet"
+>;
+
+function packageIncomplete(errors: { field: string; code: string }[]) {
+  return new ConflictException({
+    message: "CONTRACT_PACKAGE_INCOMPLETE",
+    errors,
+  });
+}
+
+/** Validate required upstream data; never substitute organization codes or a rule release. */
+function requireContractPackage(value: unknown): ContractPackageTermsResponse {
+  const snapshot = value as Partial<ContractPackageTermsResponse> | undefined;
+  const errors: { field: string; code: string }[] = [];
+  const requiredString = (value: unknown, field: string) => {
+    if (typeof value !== "string" || !value.trim())
+      errors.push({ field, code: "REQUIRED" });
   };
-  parties: {
-    buyer: {
-      id: string;
-      name?: string;
-      taxCode?: string;
-      approvalLimitVnd?: string;
-    };
-    supplier: {
-      id: string;
-      name?: string;
-      taxCode?: string;
-      approvalLimitVnd?: string;
-    };
-  };
-  milestones: Array<
-    ContractPackageV1["milestones"][number] & {
-      name?: string;
-    }
-  >;
-  members: ContractPackageV1["members"];
-  document?: ContractPackageV1["document"];
-  ruleSet?: ContractPackageV1["ruleSet"];
+  if (!snapshot?.contract) errors.push({ field: "contract", code: "REQUIRED" });
+  else
+    for (const key of [
+      "id",
+      "code",
+      "title",
+      "type",
+      "valueVnd",
+      "start",
+      "end",
+      "approvalPolicy",
+    ] as const)
+      requiredString(snapshot.contract[key], `contract.${key}`);
+  for (const side of ["buyer", "supplier"] as const) {
+    requiredString(snapshot?.parties?.[side]?.id, `parties.${side}.id`);
+    requiredString(snapshot?.parties?.[side]?.name, `parties.${side}.name`);
+    if (
+      snapshot?.parties?.[side]?.name &&
+      snapshot.parties[side].name === snapshot.parties[side].id
+    )
+      errors.push({ field: `parties.${side}.name`, code: "INVALID_STRING" });
+  }
+  if (!snapshot?.ruleSet) errors.push({ field: "ruleSet", code: "REQUIRED" });
+  else {
+    requiredString(snapshot.ruleSet.id, "ruleSet.id");
+    requiredString(snapshot.ruleSet.version, "ruleSet.version");
+    // Old fallback snapshots need repair, even though their placeholder is a non-empty string.
+    if (snapshot.ruleSet.id === "default")
+      errors.push({ field: "ruleSet.id", code: "INVALID_OPTION" });
+  }
+  if (!Array.isArray(snapshot?.milestones) || !snapshot.milestones.length)
+    errors.push({ field: "milestones", code: "REQUIRED" });
+  if (!Array.isArray(snapshot?.members))
+    errors.push({ field: "members", code: "REQUIRED" });
+  if (errors.length) throw packageIncomplete(errors);
+  return structuredClone(snapshot) as ContractPackageTermsResponse;
+}
+
+function hasErrorCode(error: unknown, code: string): error is HttpException {
+  if (!(error instanceof HttpException)) return false;
+  const response = error.getResponse();
+  return (
+    (typeof response === "string"
+      ? response
+      : (response as { message?: unknown }).message) === code
+  );
 }
 
 function isVersionConflictError(error: unknown): boolean {
@@ -226,10 +264,6 @@ function isVersionConflictError(error: unknown): boolean {
         ? (response as { message: string }).message
         : "";
   return code === "VERSION_CONFLICT" || code === "UPSTREAM_409";
-}
-
-function isHttpStatus(error: unknown, status: number): boolean {
-  return error instanceof HttpException && error.getStatus() === status;
 }
 
 interface PendingActivation extends RecordEntity {
@@ -430,72 +464,6 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  private normalizeSnapshot(
-    pkg: ContractPackageTermsResponse,
-  ): Partial<ContractPackageV1> {
-    return {
-      contract: {
-        id: pkg.contract.id,
-        code: pkg.contract.code,
-        title: pkg.contract.title,
-        type: pkg.contract.type,
-        valueVnd: pkg.contract.valueVnd,
-        start: pkg.contract.start,
-        end: pkg.contract.end,
-        approvalPolicy: pkg.contract.approvalPolicy,
-        ...(pkg.contract.legalProfile
-          ? { legalProfile: pkg.contract.legalProfile }
-          : {}),
-      },
-      parties: {
-        buyer: {
-          id: pkg.parties.buyer.id,
-          name: pkg.parties.buyer.name || pkg.parties.buyer.id,
-          ...(pkg.parties.buyer.taxCode
-            ? { taxCode: pkg.parties.buyer.taxCode }
-            : {}),
-          ...(pkg.parties.buyer.approvalLimitVnd
-            ? { approvalLimitVnd: pkg.parties.buyer.approvalLimitVnd }
-            : {}),
-        },
-        supplier: {
-          id: pkg.parties.supplier.id,
-          name: pkg.parties.supplier.name || pkg.parties.supplier.id,
-          ...(pkg.parties.supplier.taxCode
-            ? { taxCode: pkg.parties.supplier.taxCode }
-            : {}),
-          ...(pkg.parties.supplier.approvalLimitVnd
-            ? { approvalLimitVnd: pkg.parties.supplier.approvalLimitVnd }
-            : {}),
-        },
-      },
-      milestones: pkg.milestones.map((milestone) => ({
-        sequence: milestone.sequence,
-        type: milestone.type,
-        due: milestone.due,
-        percent: milestone.percent,
-        plannedVnd: milestone.plannedVnd,
-        requiredEvents: milestone.requiredEvents,
-        approvalRoles: milestone.approvalRoles,
-        ...(milestone.graceDays !== undefined
-          ? { graceDays: milestone.graceDays }
-          : {}),
-        ...(milestone.penaltyRatePct !== undefined
-          ? { penaltyRatePct: milestone.penaltyRatePct }
-          : {}),
-        ...(milestone.maxPenaltyPct !== undefined
-          ? { maxPenaltyPct: milestone.maxPenaltyPct }
-          : {}),
-        ...(milestone.latePenalty !== undefined
-          ? { latePenalty: milestone.latePenalty }
-          : {}),
-      })),
-      members: pkg.members,
-      ...(pkg.document ? { document: pkg.document } : {}),
-      ruleSet: pkg.ruleSet ?? { id: "default", version: "1.0.0" },
-    };
-  }
-
   private async fetchSetup(
     contractId: string,
     token?: string,
@@ -503,27 +471,23 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
     const contract = await this.getContract(contractId, token);
     let pkg: ContractPackageTermsResponse | undefined;
     if (PACKAGE_ELIGIBLE_STATES.has(contract.state)) {
-      try {
-        pkg = await this.contractClient.get<ContractPackageTermsResponse>(
+      pkg = requireContractPackage(
+        await this.contractClient.get<ContractPackageTermsResponse>(
           `/contracts/${encodeURIComponent(contractId)}/package`,
           { token },
-        );
-      } catch (error) {
-        if (!isHttpStatus(error, 409) && !isHttpStatus(error, 404)) {
-          throw error;
-        }
-      }
+        ),
+      );
     }
     const { signers, signersFromContract } = this.buildSignersFromContract(
       contract,
       pkg,
     );
-    const snapshot = pkg ? this.normalizeSnapshot(pkg) : undefined;
+    const snapshot = pkg;
     return {
       title: contract.title,
       status: contract.state,
       version: contract.version,
-      documentId: contract.documentId ?? snapshot?.document?.id,
+      documentId: contract.documentId,
       signers,
       signersFromContract,
       snapshot,
@@ -585,6 +549,11 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
     if (!process.env.CONTRACT_URL)
       throw new ServiceUnavailableException("CONTRACT_SERVICE_NOT_CONFIGURED");
 
+    const initial = await this.fetchSetup(contractId, token);
+    if (initial.status !== "AGREED")
+      throw new ConflictException("CONTRACT_NOT_AGREED");
+    requireContractPackage(initial.snapshot);
+
     const sagaId = randomUUID();
     const startedAt = new Date().toISOString();
     const recovery: SigningRecovery = {
@@ -609,17 +578,9 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
       contractLocked = true;
       await this.logSaga(sagaId, contractId, "STEP_1_LOCK_CONTRACT", "OK");
       const locked = await this.fetchSetup(contractId, token);
-      if (
-        process.env.SIGNING_DEMO_MODE !== "1" &&
-        (!locked.snapshot?.contract ||
-          !locked.snapshot.parties ||
-          !locked.snapshot.milestones?.length)
-      ) {
-        throw new ServiceUnavailableException("CONTRACT_PACKAGE_REQUIRED");
-      }
+      requireContractPackage(locked.snapshot);
       // Step 2: Freeze document
-      const agreedDocumentId =
-        locked.documentId ?? locked.snapshot?.document?.id;
+      const agreedDocumentId = locked.documentId;
       if (
         agreedDocumentId &&
         input.documentId &&
@@ -634,12 +595,6 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
         sagaId,
         locked.snapshot,
       );
-      if (
-        locked.snapshot?.document?.sha256 &&
-        locked.snapshot.document.sha256 !== frozen.sha256
-      ) {
-        throw new ConflictException("DOCUMENT_CHANGED");
-      }
       await this.logSaga(sagaId, contractId, "STEP_2_FREEZE_DOCUMENT", "OK");
 
       // Fault injection hook for Experiment F3
@@ -738,11 +693,7 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
         status: "IN_PROGRESS",
         sagaId,
         steps,
-        contractSnapshot:
-          locked.snapshot ??
-          (process.env.SIGNING_DEMO_MODE === "1"
-            ? input.contractSnapshot
-            : undefined),
+        contractSnapshot: requireContractPackage(locked.snapshot),
         version: 1,
         createdAt: now,
         updatedAt: now,
@@ -1263,6 +1214,7 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
           },
         };
       } catch (err) {
+        if (hasErrorCode(err, "SAGA_COMPENSATION_PENDING")) throw err;
         const status = err instanceof HttpException ? err.getStatus() : 500;
         if (status >= 500) {
           // Timeout (504), unavailable (503), or circuit open (503) -> 202 PENDING_PROVIDER + reconcile later
@@ -1426,27 +1378,12 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
       }
     }
     const compensations = journal.filter(
-      (row) => row.step === "COMPENSATE_STEP_1" && row.status === "PENDING",
+      (row) =>
+        ["COMPENSATE_STEP_1", "COMPENSATE_S2"].includes(String(row.step)) &&
+        row.status === "PENDING",
     );
     for (const row of compensations) {
-      try {
-        await this.transitionContract(
-          String(row.contractId),
-          "COMPENSATE_SIGNING",
-          String(row.sagaId),
-          typeof row.token === "string" ? row.token : undefined,
-        );
-        await this.repo.mutate("saga-log", (items) => {
-          const target = items.find((item) => item.id === row.id);
-          if (target) {
-            target.status = "COMPENSATED";
-            delete target.token;
-            target.updatedAt = new Date().toISOString();
-          }
-        });
-      } catch {
-        // Keep the durable compensation pending until the contract service recovers.
-      }
+      await this.retryCompensation(row).catch(() => undefined);
     }
     if (!process.env.SIGNER_URL) return 0;
     const pending = (
@@ -1625,6 +1562,11 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
     );
     if (!activation) return updatedSession;
     return this.activateSignedSession(activation).catch((error: Error) => {
+      if (
+        hasErrorCode(error, "CONTRACT_PACKAGE_INCOMPLETE") ||
+        hasErrorCode(error, "SAGA_COMPENSATION_PENDING")
+      )
+        throw error;
       this.log.warn(`Pending activation for ${sessionId}: ${error.message}`);
       return updatedSession;
     });
@@ -1633,7 +1575,16 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
   private async activateSignedSession(activation: PendingActivation) {
     const session = await this.getSession(activation.sessionId);
     if (session.status === "COMPLETED") return session;
-    const pkg = this.buildContractPackage(session, activation.createdAt);
+    if (session.status === "CANCELLED")
+      throw new ConflictException("SIGNING_ATTEMPT_CLOSED");
+    let pkg: ContractPackageV1;
+    try {
+      pkg = this.buildContractPackage(session, activation.createdAt);
+    } catch (error) {
+      if (!hasErrorCode(error, "CONTRACT_PACKAGE_INCOMPLETE")) throw error;
+      await this.cancelInvalidActivation(session, activation, error);
+      throw error;
+    }
     await this.transitionContract(
       session.contractId,
       "ACTIVATE",
@@ -1679,68 +1630,141 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
     return updated;
   }
 
+  private async retryCompensation(row: RecordEntity) {
+    const current =
+      row.step === "COMPENSATE_S2"
+        ? await this.getContract(
+            String(row.contractId),
+            typeof row.token === "string" ? row.token : undefined,
+          )
+        : undefined;
+    if (current?.state !== "AGREED")
+      await this.transitionContract(
+        String(row.contractId),
+        "COMPENSATE_SIGNING",
+        String(row.sagaId),
+        typeof row.token === "string" ? row.token : undefined,
+      );
+    await this.repo.mutate("saga-log", (items) => {
+      const target = items.find((item) => item.id === row.id);
+      if (!target || target.status !== "PENDING") return;
+      target.status = "COMPENSATED";
+      delete target.token;
+      target.updatedAt = new Date().toISOString();
+      target.version++;
+    });
+  }
+
+  private async cancelInvalidActivation(
+    session: SigningSessionRecord,
+    activation: PendingActivation,
+    error: HttpException,
+  ) {
+    const response = error.getResponse() as {
+      errors: { field: string; code: string }[];
+    };
+    const errors = response.errors;
+    const detail = `CONTRACT_PACKAGE_INCOMPLETE: ${errors.map((issue) => issue.field).join(", ")}`;
+    // Persist cancellation and the unlock obligation together so restart cannot reactivate bad data.
+    const compensation = await this.repo.transact(
+      ["signing", "signing-activations", "signing-requests", "saga-log"],
+      (tables) => {
+        const existing = tables["saga-log"].find(
+          (row) => row.id === `${activation.id}:compensate`,
+        );
+        if (existing) return existing;
+        const target = tables.signing.find((row) => row.id === session.id)!;
+        target.status = "CANCELLED";
+        target.cancelReason = "CONTRACT_PACKAGE_INCOMPLETE";
+        target.updatedAt = new Date().toISOString();
+        target.version++;
+        for (const request of tables["signing-requests"])
+          if (
+            request.sessionId === session.id &&
+            request.status === "PENDING_PROVIDER"
+          ) {
+            request.status = "FAILED";
+            delete request.token;
+            request.version++;
+          }
+        const now = new Date().toISOString();
+        tables["saga-log"].push({
+          id: `${activation.id}:invalid-package`,
+          sagaId: session.sagaId,
+          contractId: session.contractId,
+          step: "S2_BUILD_PACKAGE",
+          status: "FAILED",
+          detail,
+          errors,
+          version: 1,
+          createdAt: now,
+          updatedAt: now,
+        });
+        const recovery: RecordEntity = {
+          id: `${activation.id}:compensate`,
+          sagaId: session.sagaId,
+          contractId: session.contractId,
+          step: "COMPENSATE_S2",
+          status: "PENDING",
+          detail,
+          token: activation.token,
+          version: 1,
+          createdAt: now,
+          updatedAt: now,
+        };
+        tables["saga-log"].push(recovery);
+        tables["signing-activations"] = tables["signing-activations"].filter(
+          (row) => row.id !== activation.id,
+        );
+        return recovery;
+      },
+      [
+        {
+          ...auditEntry(
+            "CANCEL_SIGNING_INVALID_SNAPSHOT",
+            "signing",
+            session.id,
+            activation.actor,
+          ),
+          errors,
+        },
+      ],
+    );
+    if (compensation.status !== "PENDING") return;
+    await this.retryCompensation(compensation).catch(() => {
+      throw new ServiceUnavailableException("SAGA_COMPENSATION_PENDING");
+    });
+  }
+
   private buildContractPackage(
     session: SigningSessionRecord,
     sealedAt: string,
   ): ContractPackageV1 {
-    const snap = session.contractSnapshot ?? {};
+    const snap = requireContractPackage(session.contractSnapshot);
+    const invalidSignatures = session.steps.flatMap((step, index) =>
+      step.status !== "SIGNED" || !step.signedAt
+        ? [{ field: `signatures.${index}.signedAt`, code: "REQUIRED" }]
+        : [],
+    );
+    if (invalidSignatures.length) throw packageIncomplete(invalidSignatures);
     return {
       schema: "SCW_CONTRACT_PACKAGE_V1",
-      contract: snap.contract ?? {
-        id: session.contractId,
-        code: session.contractId,
-        title: `Contract ${session.contractId}`,
-        type: "SERVICE",
-        valueVnd: "100000000",
-        start: sealedAt.slice(0, 10),
-        end: sealedAt.slice(0, 10),
-        approvalPolicy: "DEFAULT",
-      },
-      parties: snap.parties
-        ? {
-            buyer: {
-              ...snap.parties.buyer,
-              name: snap.parties.buyer.name || snap.parties.buyer.id,
-            },
-            supplier: {
-              ...snap.parties.supplier,
-              name: snap.parties.supplier.name || snap.parties.supplier.id,
-            },
-          }
-        : {
-            buyer: { id: session.organizationId, name: "Buyer" },
-            supplier: { id: "SUPPLIER", name: "Supplier" },
-          },
-      milestones: snap.milestones ?? [
-        {
-          sequence: 1,
-          type: "DELIVERY",
-          due: sealedAt.slice(0, 10),
-          percent: "100",
-          plannedVnd: "100000000",
-          requiredEvents: ["DELIVERY_NOTE"],
-          approvalRoles: ["CONTRACT_OWNER"],
-        },
-      ],
-      members:
-        snap.members ??
-        session.steps.map((st) => ({
-          userId: st.signerUserId,
-          side: st.party,
-          duty: "REPRESENTATIVE",
-        })),
+      contract: snap.contract,
+      parties: snap.parties,
+      milestones: snap.milestones,
+      members: snap.members,
+      ruleSet: snap.ruleSet,
       document: {
         id: session.documentId,
         sha256: session.documentSha256,
         sealedAt,
       },
-      signatures: session.steps.map((st) => ({
-        step: st.stepNo,
-        signerId: st.signerUserId,
-        signedAt: st.signedAt || sealedAt,
+      signatures: session.steps.map((step) => ({
+        step: step.stepNo,
+        signerId: step.signerUserId,
+        signedAt: step.signedAt!,
         level: "SIMULATED",
       })),
-      ruleSet: snap.ruleSet ?? { id: "default", version: "1.0.0" },
     };
   }
 }
