@@ -416,7 +416,7 @@ paths:
           schema: { type: string, pattern: "^[a-f0-9]{64}$" }
       responses:
         "200":
-          description: "VALID when at least one completed document matches. If more than one intact sealed document matches, multipleMatches is true and contract-specific fields are omitted. INVALID when all completed candidates fail integrity checking."
+          description: "VALID when at least one completed, intact document matches with trusted signing proofs. If multiple valid documents match, multipleMatches is true and contract-specific fields are omitted. INVALID when no matching completed candidate passes integrity and proof checks."
           content:
             application/json:
               schema:

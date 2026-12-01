@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import test from "node:test";
-import { canonical, sha256, verifyLocalProof } from "../dist/crypto.js";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  canonical,
+  createLocalProof,
+  sha256,
+  verifyLocalProof,
+  verifySignerProof,
+} from "../dist/crypto.js";
 
 test("remote simulator proof verifies the payload digest and rejects tampering", () => {
   const pair = generateKeyPairSync("ed25519");
@@ -24,11 +33,36 @@ test("remote simulator proof verifies the payload digest and rejects tampering",
       pair.privateKey,
     ).toString("base64"),
   };
-  assert.equal(verifyLocalProof(proof), true);
+  assert.equal(verifyLocalProof(proof, proof.keyFingerprint), true);
+  assert.equal(verifyLocalProof(proof, undefined), false);
   assert.equal(
-    verifyLocalProof({ ...proof, payload: { ...payload, stepNo: 2 } }),
+    verifyLocalProof(
+      { ...proof, payload: { ...payload, stepNo: 2 } },
+      proof.keyFingerprint,
+    ),
     false,
   );
-  assert.equal(verifyLocalProof({ ...proof, signature: "ZmFrZQ==" }), false);
+  assert.equal(
+    verifyLocalProof({ ...proof, signature: "ZmFrZQ==" }, proof.keyFingerprint),
+    false,
+  );
   assert.equal(verifyLocalProof(proof, "untrusted-provider"), false);
+});
+
+test("local verification uses the registered key of the assigned signer", () => {
+  const dir = mkdtempSync(join(tmpdir(), "signer-trust-"));
+  const previous = process.env.TRUST_DIR;
+  process.env.TRUST_DIR = dir;
+  try {
+    const payload = { signerUserId: "buyer", documentSha256: "a".repeat(64) };
+    const trusted = createLocalProof("signer:buyer", payload);
+    const other = createLocalProof("signer:other", payload);
+    assert.equal(verifySignerProof(trusted, "buyer"), true);
+    assert.equal(verifySignerProof(other, "buyer"), false);
+    assert.equal(verifySignerProof(trusted, "unregistered"), false);
+  } finally {
+    if (previous === undefined) delete process.env.TRUST_DIR;
+    else process.env.TRUST_DIR = previous;
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

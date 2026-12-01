@@ -26,7 +26,7 @@ import {
   canonical,
   createLocalProof,
   sha256,
-  verifyLocalProof,
+  verifySignerProof,
   type LocalProof,
 } from "./crypto";
 import {
@@ -928,6 +928,8 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
 
     // If SIGNER_URL is configured and method is not IMAGE, call simulator with 3s timeout + breaker.
     if (process.env.SIGNER_URL && method !== "IMAGE") {
+      if (!/^[a-f0-9]{64}$/.test(process.env.SIGNER_KEY_FINGERPRINT ?? ""))
+        throw new ConflictException("INVALID_SIGNATURE_PROOF");
       try {
         const tx = await this.signerClient.post<SimulatorTransaction>(
           "/signatures",
@@ -1216,16 +1218,7 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
         }
 
         if (tx.status === "REJECTED") {
-          await this.repo.mutate("signing-requests", (items) => {
-            const row = items.find(
-              (item) =>
-                item.id === req.id && item.status === "PENDING_PROVIDER",
-            );
-            if (row) {
-              row.status = "FAILED";
-              delete row.token;
-            }
-          });
+          await this.failSigningRequest(req.id);
           continue;
         }
 
@@ -1256,11 +1249,30 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
           });
           completed++;
         }
-      } catch {
-        // Provider still down/slow; keep PENDING_PROVIDER for the next reconciliation tick.
+      } catch (error) {
+        if (
+          error instanceof ConflictException &&
+          error.message === "INVALID_SIGNATURE_PROOF"
+        ) {
+          await this.failSigningRequest(req.id);
+        }
+        // Transient provider failures leave the request pending for the next tick.
       }
     }
     return completed;
+  }
+
+  private async failSigningRequest(id: string) {
+    await this.repo.mutate("signing-requests", (items) => {
+      const row = items.find(
+        (item) => item.id === id && item.status === "PENDING_PROVIDER",
+      );
+      if (!row) return;
+      row.status = "FAILED";
+      row.updatedAt = new Date().toISOString();
+      row.version++;
+      delete row.token;
+    });
   }
 
   private async completeStep(
@@ -1271,14 +1283,7 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
     actor: Actor,
     token?: string,
   ): Promise<SigningSessionRecord> {
-    if (
-      !verifyLocalProof(
-        proof,
-        proof.provider === "REMOTE_CA"
-          ? process.env.SIGNER_KEY_FINGERPRINT
-          : undefined,
-      )
-    ) {
+    if (!verifySignerProof(proof, actor.id)) {
       throw new ConflictException("INVALID_SIGNATURE_PROOF");
     }
     const signedAt = new Date().toISOString();

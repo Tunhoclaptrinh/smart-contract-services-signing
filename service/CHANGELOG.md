@@ -1,7 +1,14 @@
 # Changelog — signing
 
+## Fix align reviewed stack
+
+- Đồng bộ toàn bộ mã nguồn, tài liệu và kiểm thử trong `service/` theo chuỗi nhánh đã rà soát (`feat/signing-test-fixtures`) trên nền `main` mới nhất (giữ nguyên `packages/` của `main`).
+- Xoá các tệp nháp đã yêu cầu gỡ bỏ (`service/TV3_REPORT.md`, `service/signing-flow.drawio`, `service/test/generate-demo-document.py`).
+- Xác nhận cơ chế ghim khóa tin cậy (`verifyLocalProof`, `verifySignerProof`, bắt buộc `SIGNER_KEY_FINGERPRINT` cho `REMOTE_CA`, cùng kiểm thử `verification-trust.test.mjs`).
+
 ## Rà soát TV3
 
+- Bắt buộc đối chiếu khóa người ký hoặc fingerprint CA tin cậy khi hoàn tất lượt ký, xác minh bằng chứng và tra cứu công khai.
 - Lưu hồ sơ khôi phục S1 trước khi khoá hợp đồng. Ghi nhận khoá tệp và hoàn tất phiên theo giao dịch để có thể khôi phục khi service dừng.
 - Tra cứu SHA-256 báo nhiều bản khớp khi nội dung thuộc nhiều văn bản đã niêm phong.
 - Mock TV2 đối soát và bù trừ theo mã saga. Thêm kiểm thử dừng tiến trình ngay sau khi TV2 nhận yêu cầu khoá.
@@ -22,7 +29,7 @@
 ## 2026-11-28
 
 - Thêm hợp đồng FAKE-C-004 với PDF tiếng Việt có nội dung đầy đủ để đọc trước khi ký; script seed giữ nguyên các mẫu đã tồn tại.
-- Cho phép nhà cung cấp được gán ký xem/tải tài liệu; kiểm thử nhà cung cấp ngoài phiên vẫn bị từ chối.
+- Giới hạn đọc và tải tài liệu theo quyền trong ma trận nền, tổ chức và người được gán ký.
 - Lưu trạng thái mock TV2 trên volume để giữ tiến trình ký qua restart.
 
 - Thêm GET /signing-sessions trả danh sách được giới hạn theo tổ chức/người ký cho trang chủ.
@@ -32,4 +39,4 @@
 - Sửa đường dẫn simulator và xác minh Ed25519 từ xa, kiểm toàn vẹn khi hoàn tất và tra cứu công khai.
 - Bổ sung trạng thái chờ bù trừ S1 và tiếp tục job xác minh còn pending.
 - Thêm kiểm thử provider outage/recovery, proof bị sửa, API đọc sai ID và mock TV2 để thử độc lập.
-- Tách gói hợp đồng/PDF giả vào cấu hình demo; ghi kết quả và giới hạn trong TV3_REPORT.md.
+- Tách gói hợp đồng và PDF giả vào cấu hình mô phỏng.

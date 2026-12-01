@@ -1,11 +1,13 @@
 import {
   createHash,
+  createPrivateKey,
   createPublicKey,
   generateKeyPairSync,
   randomInt,
   randomUUID,
   sign,
 } from "node:crypto";
+import { readFileSync } from "node:fs";
 import {
   createServer,
   type IncomingMessage,
@@ -25,8 +27,12 @@ const FAIL_RATE = () => Number(process.env.SIMULATOR_FAIL_RATE || 0);
 const MODE = () => process.env.SIMULATOR_MODE || "sync";
 const AUTO_SIGN_MS = () => Number(process.env.SIMULATOR_AUTO_SIGN_MS || 500);
 
-const caPair = generateKeyPairSync("ed25519");
-const caPublicPem = caPair.publicKey
+const caPrivateKey = process.env.SIMULATOR_PRIVATE_KEY_FILE
+  ? createPrivateKey(readFileSync(process.env.SIMULATOR_PRIVATE_KEY_FILE))
+  : generateKeyPairSync("ed25519").privateKey;
+if (caPrivateKey.asymmetricKeyType !== "ed25519")
+  throw new Error("Simulator requires an Ed25519 private key");
+const caPublicPem = createPublicKey(caPrivateKey)
   .export({ type: "spki", format: "pem" })
   .toString();
 const caFingerprint = createHash("sha256").update(caPublicPem).digest("hex");
@@ -78,20 +84,15 @@ async function readJson(
 }
 
 function signHash(tx: SimTransaction) {
-  const sig = sign(
-    null,
-    Buffer.from(tx.hash, "utf8"),
-    caPair.privateKey,
-  ).toString("base64");
-  const pubPem = createPublicKey(caPair.privateKey)
-    .export({ type: "spki", format: "pem" })
-    .toString();
+  const sig = sign(null, Buffer.from(tx.hash, "utf8"), caPrivateKey).toString(
+    "base64",
+  );
   tx.status = "SIGNED";
   tx.finishedAt = new Date().toISOString();
   tx.result = {
     algorithm: "Ed25519",
     signature: sig,
-    publicKey: pubPem,
+    publicKey: caPublicPem,
     keyFingerprint: caFingerprint,
     caFingerprint,
   };
@@ -115,7 +116,7 @@ const server = createServer(async (req, res) => {
     return send(res, 200, {
       success: true,
       data: {
-        commonName: "CodeCash Simulated CA",
+        commonName: "SCW Simulated CA",
         publicKey: caPublicPem,
         keyFingerprint: caFingerprint,
       },

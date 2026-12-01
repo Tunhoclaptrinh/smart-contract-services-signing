@@ -6,7 +6,7 @@ import {
   verify,
 } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 
 export interface LocalProof {
   provider: "LOCAL_ED25519" | "REMOTE_CA";
@@ -32,19 +32,20 @@ export function canonical(value: unknown): string {
   return `{${keys.map((k) => `${JSON.stringify(k)}:${canonical(obj[k])}`).join(",")}}`;
 }
 
-function trustFolder(): string {
+function localKeyPath(subject: string): string {
   const root = process.env.REPO_ROOT || process.cwd();
   return resolve(
     root,
     process.env.TRUST_DIR ?? `${process.env.DATA_DIR ?? ".data"}-trust`,
+    "keys",
+    `${sha256(subject)}.pem`,
   );
 }
 
 /** Demo key store, separate from the workflow database. Exported proofs contain public keys only. */
 export function localKey(subject: string) {
-  const dir = resolve(trustFolder(), "keys");
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const keyPath = resolve(dir, `${sha256(subject)}.pem`);
+  const keyPath = localKeyPath(subject);
+  mkdirSync(dirname(keyPath), { recursive: true, mode: 0o700 });
   let privateKey: string;
   try {
     privateKey = readFileSync(keyPath, "utf8");
@@ -88,12 +89,14 @@ export function createLocalProof(
 
 export function verifyLocalProof(
   proof: LocalProof,
-  expectedFingerprint?: string,
+  expectedFingerprint: string | undefined,
 ): boolean {
   try {
     return (
-      sha256(proof.publicKey) === proof.keyFingerprint &&
-      (!expectedFingerprint || expectedFingerprint === proof.keyFingerprint) &&
+      (proof.provider === "LOCAL_ED25519" || proof.provider === "REMOTE_CA") &&
+      expectedFingerprint !== undefined &&
+      expectedFingerprint === proof.keyFingerprint &&
+      sha256(proof.publicKey) === expectedFingerprint &&
       verify(
         null,
         Buffer.from(
@@ -105,6 +108,25 @@ export function verifyLocalProof(
         Buffer.from(proof.signature, "base64"),
       )
     );
+  } catch {
+    return false;
+  }
+}
+
+export function verifySignerProof(proof: LocalProof, signerUserId: string) {
+  if (proof.provider === "REMOTE_CA") {
+    return verifyLocalProof(proof, process.env.SIGNER_KEY_FINGERPRINT);
+  }
+  if (proof.provider !== "LOCAL_ED25519") return false;
+  try {
+    const registeredKey = readFileSync(
+      localKeyPath(`signer:${signerUserId}`),
+      "utf8",
+    );
+    const publicKey = createPublicKey(registeredKey)
+      .export({ type: "spki", format: "pem" })
+      .toString();
+    return verifyLocalProof(proof, sha256(publicKey));
   } catch {
     return false;
   }
