@@ -16,11 +16,13 @@ import {
   Repository,
   ServiceClient,
   ValidationProblem,
+  can,
   enqueue,
   newEvent,
   type Actor,
   type ContractPackageV1,
   type RecordEntity,
+  type Role,
 } from "@sc/nest-common";
 import {
   canonical,
@@ -141,10 +143,93 @@ export interface SignStepInput {
 interface ContractSigningSetup {
   title: string;
   status: string;
+  version: number;
   documentId?: string;
   signers: NonNullable<CreateSigningSessionInput["signers"]>;
+  signersFromContract?: boolean;
   snapshot?: Partial<ContractPackageV1>;
   digitalSignatureRequired?: boolean;
+}
+
+type SigningTransitionAction =
+  "START_SIGNING" | "COMPENSATE_SIGNING" | "ACTIVATE";
+type ContractTransitionAction = "LOCK" | "UNLOCK" | "ACTIVATE";
+
+const CONTRACT_TRANSITION_ACTIONS: Record<
+  SigningTransitionAction,
+  ContractTransitionAction
+> = {
+  START_SIGNING: "LOCK",
+  COMPENSATE_SIGNING: "UNLOCK",
+  ACTIVATE: "ACTIVATE",
+};
+
+const PACKAGE_ELIGIBLE_STATES = new Set(["AGREED", "SIGNING", "ACTIVE"]);
+
+interface ContractApiMember {
+  userId: string;
+  party: "BUYER" | "SUPPLIER";
+  role?: string;
+}
+
+interface ContractApiView {
+  id: string;
+  code?: string;
+  title: string;
+  state: string;
+  version: number;
+  organizationId: string;
+  supplierId: string;
+  documentId?: string;
+  signers?: Array<{ party: "BUYER" | "SUPPLIER"; userId: string }>;
+  members?: ContractApiMember[];
+}
+
+interface ContractPackageTermsResponse {
+  contract: ContractPackageV1["contract"] & {
+    paymentTermDays?: number | null;
+    latePaymentRatePct?: string | null;
+  };
+  parties: {
+    buyer: {
+      id: string;
+      name?: string;
+      taxCode?: string;
+      approvalLimitVnd?: string;
+    };
+    supplier: {
+      id: string;
+      name?: string;
+      taxCode?: string;
+      approvalLimitVnd?: string;
+    };
+  };
+  milestones: Array<
+    ContractPackageV1["milestones"][number] & {
+      name?: string;
+    }
+  >;
+  members: ContractPackageV1["members"];
+  document?: ContractPackageV1["document"];
+  ruleSet?: ContractPackageV1["ruleSet"];
+}
+
+function isVersionConflictError(error: unknown): boolean {
+  if (!(error instanceof HttpException) || error.getStatus() !== 409) {
+    return false;
+  }
+  const response = error.getResponse();
+  const code =
+    typeof response === "string"
+      ? response
+      : typeof (response as { message?: unknown })?.message === "string"
+        ? (response as { message: string }).message
+        : "";
+  return code === "VERSION_CONFLICT" || code === "UPSTREAM_409";
+}
+
+function isHttpStatus(error: unknown, status: number): boolean {
+  return error instanceof HttpException && error.getStatus() === status;
 }
 
 interface PendingActivation extends RecordEntity {
@@ -243,31 +328,206 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  private async transitionContract(
-    contractId: string,
-    action: "START_SIGNING" | "COMPENSATE_SIGNING" | "ACTIVATE",
-    sagaId: string,
-    token?: string,
-    extra: Record<string, unknown> = {},
-  ) {
+  private getContract(contractId: string, token?: string) {
     if (!process.env.CONTRACT_URL) {
       throw new ServiceUnavailableException("CONTRACT_SERVICE_NOT_CONFIGURED");
     }
-    return this.contractClient.post<{
-      snapshot?: Partial<ContractPackageV1>;
-      signing?: ContractSigningSetup;
-    }>(`/contracts/${encodeURIComponent(contractId)}/transitions`, {
-      body: { action, sagaId, ...extra },
-      token,
-      idempotencyKey: `${sagaId}:${action}`,
-    });
-  }
-
-  private fetchSetup(contractId: string, token?: string) {
-    return this.contractClient.get<ContractSigningSetup>(
-      `/contracts/${encodeURIComponent(contractId)}/signing-setup`,
+    return this.contractClient.get<ContractApiView>(
+      `/contracts/${encodeURIComponent(contractId)}`,
       { token },
     );
+  }
+
+  private async transitionContract(
+    contractId: string,
+    action: SigningTransitionAction,
+    sagaId: string,
+    token?: string,
+  ): Promise<ContractApiView> {
+    if (!process.env.CONTRACT_URL) {
+      throw new ServiceUnavailableException("CONTRACT_SERVICE_NOT_CONFIGURED");
+    }
+    const mappedAction = CONTRACT_TRANSITION_ACTIONS[action];
+    const encodedId = encodeURIComponent(contractId);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const current = await this.getContract(contractId, token);
+      try {
+        return await this.contractClient.post<ContractApiView>(
+          `/contracts/${encodedId}/transitions`,
+          {
+            body: { action: mappedAction, version: current.version },
+            token,
+            idempotencyKey: `${sagaId}:${action}`,
+          },
+        );
+      } catch (error) {
+        if (attempt === 0 && isVersionConflictError(error)) {
+          continue;
+        }
+        throw error;
+      }
+    }
+    throw new ConflictException("VERSION_CONFLICT");
+  }
+
+  private buildSignersFromContract(
+    contract: ContractApiView,
+    pkg?: ContractPackageTermsResponse,
+  ): {
+    signers: NonNullable<CreateSigningSessionInput["signers"]>;
+    signersFromContract: boolean;
+  } {
+    const orgForSide = (party: "BUYER" | "SUPPLIER") =>
+      party === "BUYER"
+        ? (contract.organizationId ?? pkg?.parties?.buyer?.id ?? "")
+        : (contract.supplierId ?? pkg?.parties?.supplier?.id ?? "");
+
+    if (contract.signers?.length) {
+      return {
+        signers: contract.signers
+          .filter((signer) => Boolean(signer.userId?.trim()))
+          .map((signer, index) => ({
+            stepNo: index + 1,
+            signerUserId: signer.userId,
+            signerName: signer.userId,
+            party: signer.party,
+            organizationId: orgForSide(signer.party),
+          })),
+        signersFromContract: true,
+      };
+    }
+
+    const rawMembers: ContractApiMember[] = contract.members?.length
+      ? contract.members
+      : (pkg?.members ?? []).map((member) => ({
+          userId: member.userId,
+          party: member.side,
+        }));
+
+    const seen = new Set<string>();
+    const eligible = rawMembers.filter((member) => {
+      if (!member.userId || seen.has(member.userId)) return false;
+      if (member.role && !can(member.role as Role, "signing:sign"))
+        return false;
+      seen.add(member.userId);
+      return true;
+    });
+
+    const ordered = [
+      ...eligible.filter((member) => member.party === "BUYER"),
+      ...eligible.filter((member) => member.party === "SUPPLIER"),
+    ];
+
+    return {
+      signers: ordered.map((member, index) => ({
+        stepNo: index + 1,
+        signerUserId: member.userId,
+        signerName: member.userId,
+        party: member.party,
+        organizationId: orgForSide(member.party),
+      })),
+      signersFromContract: false,
+    };
+  }
+
+  private normalizeSnapshot(
+    pkg: ContractPackageTermsResponse,
+  ): Partial<ContractPackageV1> {
+    return {
+      contract: {
+        id: pkg.contract.id,
+        code: pkg.contract.code,
+        title: pkg.contract.title,
+        type: pkg.contract.type,
+        valueVnd: pkg.contract.valueVnd,
+        start: pkg.contract.start,
+        end: pkg.contract.end,
+        approvalPolicy: pkg.contract.approvalPolicy,
+        ...(pkg.contract.legalProfile
+          ? { legalProfile: pkg.contract.legalProfile }
+          : {}),
+      },
+      parties: {
+        buyer: {
+          id: pkg.parties.buyer.id,
+          name: pkg.parties.buyer.name || pkg.parties.buyer.id,
+          ...(pkg.parties.buyer.taxCode
+            ? { taxCode: pkg.parties.buyer.taxCode }
+            : {}),
+          ...(pkg.parties.buyer.approvalLimitVnd
+            ? { approvalLimitVnd: pkg.parties.buyer.approvalLimitVnd }
+            : {}),
+        },
+        supplier: {
+          id: pkg.parties.supplier.id,
+          name: pkg.parties.supplier.name || pkg.parties.supplier.id,
+          ...(pkg.parties.supplier.taxCode
+            ? { taxCode: pkg.parties.supplier.taxCode }
+            : {}),
+          ...(pkg.parties.supplier.approvalLimitVnd
+            ? { approvalLimitVnd: pkg.parties.supplier.approvalLimitVnd }
+            : {}),
+        },
+      },
+      milestones: pkg.milestones.map((milestone) => ({
+        sequence: milestone.sequence,
+        type: milestone.type,
+        due: milestone.due,
+        percent: milestone.percent,
+        plannedVnd: milestone.plannedVnd,
+        requiredEvents: milestone.requiredEvents,
+        approvalRoles: milestone.approvalRoles,
+        ...(milestone.graceDays !== undefined
+          ? { graceDays: milestone.graceDays }
+          : {}),
+        ...(milestone.penaltyRatePct !== undefined
+          ? { penaltyRatePct: milestone.penaltyRatePct }
+          : {}),
+        ...(milestone.maxPenaltyPct !== undefined
+          ? { maxPenaltyPct: milestone.maxPenaltyPct }
+          : {}),
+        ...(milestone.latePenalty !== undefined
+          ? { latePenalty: milestone.latePenalty }
+          : {}),
+      })),
+      members: pkg.members,
+      ...(pkg.document ? { document: pkg.document } : {}),
+      ruleSet: pkg.ruleSet ?? { id: "default", version: "1.0.0" },
+    };
+  }
+
+  private async fetchSetup(
+    contractId: string,
+    token?: string,
+  ): Promise<ContractSigningSetup> {
+    const contract = await this.getContract(contractId, token);
+    let pkg: ContractPackageTermsResponse | undefined;
+    if (PACKAGE_ELIGIBLE_STATES.has(contract.state)) {
+      try {
+        pkg = await this.contractClient.get<ContractPackageTermsResponse>(
+          `/contracts/${encodeURIComponent(contractId)}/package`,
+          { token },
+        );
+      } catch (error) {
+        if (!isHttpStatus(error, 409) && !isHttpStatus(error, 404)) {
+          throw error;
+        }
+      }
+    }
+    const { signers, signersFromContract } = this.buildSignersFromContract(
+      contract,
+      pkg,
+    );
+    const snapshot = pkg ? this.normalizeSnapshot(pkg) : undefined;
+    return {
+      title: contract.title,
+      status: contract.state,
+      version: contract.version,
+      documentId: contract.documentId ?? snapshot?.document?.id,
+      signers,
+      signersFromContract,
+      snapshot,
+    };
   }
 
   async getSetup(contractId: string, token?: string) {
@@ -345,26 +605,21 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
     try {
       await this.repo.mutate("saga-log", (items) => items.push(recovery));
       recoveryStored = true;
-      const locked = await this.transitionContract(
-        contractId,
-        "START_SIGNING",
-        sagaId,
-        token,
-      );
+      await this.transitionContract(contractId, "START_SIGNING", sagaId, token);
       contractLocked = true;
       await this.logSaga(sagaId, contractId, "STEP_1_LOCK_CONTRACT", "OK");
+      const locked = await this.fetchSetup(contractId, token);
       if (
         process.env.SIGNING_DEMO_MODE !== "1" &&
         (!locked.snapshot?.contract ||
           !locked.snapshot.parties ||
-          !locked.snapshot.milestones?.length ||
-          !locked.snapshot.ruleSet)
+          !locked.snapshot.milestones?.length)
       ) {
         throw new ServiceUnavailableException("CONTRACT_PACKAGE_REQUIRED");
       }
       // Step 2: Freeze document
       const agreedDocumentId =
-        locked.signing?.documentId ?? locked.snapshot?.document?.id;
+        locked.documentId ?? locked.snapshot?.document?.id;
       if (
         agreedDocumentId &&
         input.documentId &&
@@ -393,8 +648,16 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
       }
 
       // Step 3: Create signing session
-      const agreedSigners = locked.signing?.signers;
-      const selectedSigners = agreedSigners ?? input.signers;
+      const agreedSigners = locked.signersFromContract
+        ? locked.signers
+        : undefined;
+      const selectedSigners =
+        agreedSigners ??
+        (input.signers?.length
+          ? input.signers
+          : locked.signers.length
+            ? locked.signers
+            : undefined);
       if (
         frozen.signaturePositions?.some(
           (position) =>
@@ -415,7 +678,11 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
                 member.side === signer.party &&
                 locked.snapshot?.parties?.[
                   member.side === "BUYER" ? "buyer" : "supplier"
-                ].id === signer.organizationId,
+                ].id ===
+                  (signer.organizationId ??
+                    locked.snapshot?.parties?.[
+                      member.side === "BUYER" ? "buyer" : "supplier"
+                    ].id),
             ),
           ))
       )
@@ -435,17 +702,23 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
               },
             ];
 
-      const steps: SigningStep[] = rawSigners.map((s, idx) => ({
-        stepNo: s.stepNo ?? idx + 1,
-        signerUserId: s.signerUserId || actor.id,
-        signerName: s.signerName || actor.displayName,
-        party: s.party ?? (idx === 0 ? "BUYER" : "SUPPLIER"),
-        organizationId: s.organizationId || actor.organizationId,
-        status: idx === 0 ? "CURRENT" : "WAITING",
-        method: null,
-        signedAt: null,
-        proof: null,
-      }));
+      const steps: SigningStep[] = rawSigners.map((s, idx) => {
+        const party = s.party ?? (idx === 0 ? "BUYER" : "SUPPLIER");
+        const partyOrg =
+          locked.snapshot?.parties?.[party === "BUYER" ? "buyer" : "supplier"]
+            ?.id;
+        return {
+          stepNo: s.stepNo ?? idx + 1,
+          signerUserId: s.signerUserId || actor.id,
+          signerName: s.signerName || s.signerUserId || actor.displayName,
+          party,
+          organizationId: s.organizationId || partyOrg || actor.organizationId,
+          status: idx === 0 ? "CURRENT" : "WAITING",
+          method: null,
+          signedAt: null,
+          proof: null,
+        };
+      });
 
       const now = new Date().toISOString();
       const session: SigningSessionRecord = {
@@ -457,7 +730,7 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
         documentSha256: frozen.sha256,
         signaturePositions: frozen.signaturePositions,
         digitalSignatureRequired:
-          locked.signing?.digitalSignatureRequired ??
+          locked.digitalSignatureRequired ??
           (process.env.SIGNING_DEMO_MODE === "1"
             ? input.digitalSignatureRequired
             : undefined) ??
@@ -1366,10 +1639,6 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
       "ACTIVATE",
       session.sagaId,
       activation.token,
-      {
-        sealedDocumentId: session.documentId,
-        documentSha256: session.documentSha256,
-      },
     );
     let updated = session;
     await this.repo.transact(
@@ -1427,10 +1696,21 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
         end: sealedAt.slice(0, 10),
         approvalPolicy: "DEFAULT",
       },
-      parties: snap.parties ?? {
-        buyer: { id: session.organizationId, name: "Buyer" },
-        supplier: { id: "SUPPLIER", name: "Supplier" },
-      },
+      parties: snap.parties
+        ? {
+            buyer: {
+              ...snap.parties.buyer,
+              name: snap.parties.buyer.name || snap.parties.buyer.id,
+            },
+            supplier: {
+              ...snap.parties.supplier,
+              name: snap.parties.supplier.name || snap.parties.supplier.id,
+            },
+          }
+        : {
+            buyer: { id: session.organizationId, name: "Buyer" },
+            supplier: { id: "SUPPLIER", name: "Supplier" },
+          },
       milestones: snap.milestones ?? [
         {
           sequence: 1,

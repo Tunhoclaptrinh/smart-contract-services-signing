@@ -1,5 +1,12 @@
 # Changelog — signing
 
+## Contract API Alignment (E2E)
+
+- Chuyển `fetchSetup` trong `signing.service.ts` từ `GET /contracts/:id/signing-setup` sang gọi `GET /contracts/:id` và `GET /contracts/:id/package` để dựng `ContractSigningSetup { title, status, documentId, signers, snapshot }` (từ `signers` hoặc `members` có quyền ký hai bên).
+- Ánh xạ `transitionContract` sang hợp đồng thật `POST /contracts/:id/transitions`: `START_SIGNING → LOCK`, `COMPENSATE_SIGNING → UNLOCK`, `ACTIVATE → ACTIVATE`; đọc `GET /contracts/:id` lấy `version` hiện tại trước khi gửi `{ action, version }` (bỏ `sagaId`/`sealedDocumentId`/`documentSha256` khỏi body, giữ `sagaId` trong `Idempotency-Key`), thử lại tối đa 1 lần khi gặp `409 VERSION_CONFLICT`, và nạp lại `snapshot`/`signers` sau `LOCK`.
+- Bổ sung chuẩn hoá `parties.*.name` fallback và `ruleSet` mặc định từ gói `/package` để không bị chặn `CONTRACT_PACKAGE_REQUIRED` khi tích hợp thật.
+- Cập nhật mock TV2 (`mock-contract.mjs`, `signing.test.mjs`), `openapi.yaml`, `SERVICE.md` và bổ sung test cho `LOCK`/`UNLOCK`/`ACTIVATE`, thử lại `409 VERSION_CONFLICT`, và `getSetup`.
+
 ## Fix align reviewed stack
 
 - Đồng bộ toàn bộ mã nguồn, tài liệu và kiểm thử trong `service/` theo chuỗi nhánh đã rà soát (`feat/signing-test-fixtures`) trên nền `main` mới nhất (giữ nguyên `packages/` của `main`).

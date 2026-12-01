@@ -79,6 +79,10 @@ const deviceSetup = {
 let allowDeviceActivation = false;
 let pauseRecoveryLock;
 let recoveryLockOwner;
+const contractVersions = new Map();
+const contractFixtures = new Map();
+const transitionRequests = [];
+const forcedVersionConflicts = new Map();
 
 let contractServer;
 let contractPort;
@@ -120,16 +124,109 @@ async function waitForHealth(url, label) {
   throw new Error(`${label} did not become healthy`);
 }
 
+const PACKAGE_STATES = new Set(["AGREED", "SIGNING", "ACTIVE"]);
+
+function mockContractRecord(id) {
+  const fixture = contractFixtures.get(id);
+  const state = contractStates.get(id);
+  const version = contractVersions.get(id) ?? 1;
+  if (fixture) {
+    return {
+      contract: {
+        id,
+        code: id,
+        title: fixture.title ?? `Contract ${id}`,
+        state,
+        version,
+        organizationId: fixture.organizationId ?? "ORG-BUYER",
+        supplierId: fixture.supplierId ?? "ORG-SUPPLIER",
+        ...(fixture.documentId ? { documentId: fixture.documentId } : {}),
+        ...(fixture.signers !== undefined ? { signers: fixture.signers } : {}),
+        members: fixture.members ?? [],
+      },
+      packageTerms: fixture.packageTerms ?? {
+        ...deviceSetup.snapshot,
+        contract: {
+          ...deviceSetup.snapshot.contract,
+          id,
+          code: id,
+          title: fixture.title ?? id,
+        },
+        parties: {
+          buyer: { id: fixture.organizationId ?? "ORG-BUYER" },
+          supplier: { id: fixture.supplierId ?? "ORG-SUPPLIER" },
+        },
+        ruleSet: undefined,
+      },
+    };
+  }
+  if (id === deviceContractId) {
+    return {
+      contract: {
+        id,
+        code: id,
+        title: deviceSetup.title,
+        state,
+        version,
+        organizationId: "ORG-BUYER",
+        supplierId: "ORG-SUPPLIER",
+        signers: [{ party: "BUYER", userId: "u-buyer" }],
+        members: [
+          { userId: "u-buyer", party: "BUYER", role: "CONTRACT_OWNER" },
+        ],
+      },
+      packageTerms: {
+        ...deviceSetup.snapshot,
+        parties: {
+          buyer: { id: "ORG-BUYER" },
+          supplier: { id: "ORG-SUPPLIER" },
+        },
+        ruleSet: undefined,
+      },
+    };
+  }
+  return {
+    contract: {
+      id,
+      code: id,
+      title: `Contract ${id}`,
+      state,
+      version,
+      organizationId: "ORG-BUYER",
+      supplierId: "ORG-SUPPLIER",
+      members: [{ userId: "u-buyer", party: "BUYER", role: "CONTRACT_OWNER" }],
+    },
+    packageTerms: {
+      contract: {
+        ...deviceSetup.snapshot.contract,
+        id,
+        code: id,
+        title: `Contract ${id}`,
+      },
+      parties: {
+        buyer: { id: "ORG-BUYER" },
+        supplier: { id: "ORG-SUPPLIER" },
+      },
+      milestones: deviceSetup.snapshot.milestones,
+      members: [
+        { userId: "u-buyer", side: "BUYER", duty: "REPRESENTATIVE" },
+        { userId: "u-supplier", side: "SUPPLIER", duty: "REPRESENTATIVE" },
+      ],
+    },
+  };
+}
+
 test.before(async () => {
   contractServer = createServer(async (req, res) => {
     let body = "";
     for await (const chunk of req) body += chunk;
     const parsed = body ? JSON.parse(body) : {};
-    if (
-      req.method === "GET" &&
-      /^\/api\/v1\/contracts\/[^/]+\/signing-setup$/.test(req.url)
-    ) {
-      if (req.url !== `/api/v1/contracts/${deviceContractId}/signing-setup`) {
+    const urlPath = (req.url ?? "").split("?")[0];
+
+    const getMatch = /^\/api\/v1\/contracts\/([^/]+)$/.exec(urlPath);
+    if (req.method === "GET" && getMatch) {
+      const id = decodeURIComponent(getMatch[1]);
+      if (!contractStates.has(id)) {
         res.writeHead(404, { "Content-Type": "application/problem+json" });
         res.end(JSON.stringify({ status: 404, code: "CONTRACT_NOT_FOUND" }));
         return;
@@ -138,21 +235,82 @@ test.before(async () => {
       res.end(
         JSON.stringify({
           success: true,
-          data: {
-            ...deviceSetup,
-            status: contractStates.get(deviceContractId),
-          },
+          data: mockContractRecord(id).contract,
         }),
       );
       return;
     }
-    const m = /^\/api\/v1\/contracts\/([^/]+)\/transitions$/.exec(
-      req.url || "",
-    );
+
+    const pkgMatch = /^\/api\/v1\/contracts\/([^/]+)\/package$/.exec(urlPath);
+    if (req.method === "GET" && pkgMatch) {
+      const id = decodeURIComponent(pkgMatch[1]);
+      if (!contractStates.has(id)) {
+        res.writeHead(404, { "Content-Type": "application/problem+json" });
+        res.end(JSON.stringify({ status: 404, code: "CONTRACT_NOT_FOUND" }));
+        return;
+      }
+      if (!PACKAGE_STATES.has(contractStates.get(id))) {
+        res.writeHead(409, { "Content-Type": "application/problem+json" });
+        res.end(JSON.stringify({ status: 409, code: "CONTRACT_NOT_AGREED" }));
+        return;
+      }
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(
+        JSON.stringify({
+          success: true,
+          data: mockContractRecord(id).packageTerms,
+        }),
+      );
+      return;
+    }
+
+    const m = /^\/api\/v1\/contracts\/([^/]+)\/transitions$/.exec(urlPath);
     if (req.method === "POST" && m) {
       const id = decodeURIComponent(m[1]);
+      const allowedKeys = new Set(["action", "version", "reason"]);
+      const unknownKey = Object.keys(parsed).find((k) => !allowedKeys.has(k));
+      if (unknownKey) {
+        res.writeHead(400, { "Content-Type": "application/problem+json" });
+        res.end(
+          JSON.stringify({ status: 400, code: `UNKNOWN_FIELD:${unknownKey}` }),
+        );
+        return;
+      }
+      if (
+        typeof parsed.version !== "number" ||
+        !Number.isInteger(parsed.version)
+      ) {
+        res.writeHead(400, { "Content-Type": "application/problem+json" });
+        res.end(JSON.stringify({ status: 400, code: "VERSION_REQUIRED" }));
+        return;
+      }
+      const idempotencyKey = String(req.headers["idempotency-key"] ?? "");
+      const sagaId = idempotencyKey.split(":")[0] ?? "";
+      transitionRequests.push({
+        id,
+        action: parsed.action,
+        version: parsed.version,
+        bodyKeys: Object.keys(parsed).sort(),
+        idempotencyKey,
+      });
+
+      const remainingConflicts = forcedVersionConflicts.get(id) ?? 0;
+      if (remainingConflicts > 0) {
+        forcedVersionConflicts.set(id, remainingConflicts - 1);
+        contractVersions.set(id, (contractVersions.get(id) ?? 1) + 1);
+        res.writeHead(409, { "Content-Type": "application/problem+json" });
+        res.end(JSON.stringify({ status: 409, code: "VERSION_CONFLICT" }));
+        return;
+      }
+      const expectedVersion = contractVersions.get(id) ?? 1;
+      if (parsed.version !== expectedVersion) {
+        res.writeHead(409, { "Content-Type": "application/problem+json" });
+        res.end(JSON.stringify({ status: 409, code: "VERSION_CONFLICT" }));
+        return;
+      }
+
       const current = contractStates.get(id) ?? "DRAFT";
-      if (parsed.action === "START_SIGNING") {
+      if (parsed.action === "LOCK") {
         if (current !== "AGREED") {
           res.writeHead(409, { "Content-Type": "application/problem+json" });
           res.end(JSON.stringify({ status: 409, code: "CONTRACT_NOT_AGREED" }));
@@ -160,13 +318,13 @@ test.before(async () => {
         }
         contractStates.set(id, "SIGNING");
         if (id === "C-AGREED-RECOVERY") {
-          recoveryLockOwner = parsed.sagaId;
+          recoveryLockOwner = sagaId;
           if (pauseRecoveryLock) {
             pauseRecoveryLock();
             return;
           }
         }
-      } else if (parsed.action === "COMPENSATE_SIGNING") {
+      } else if (parsed.action === "UNLOCK") {
         if (id.startsWith("F3-BEFORE-")) {
           res.writeHead(503, { "Content-Type": "application/problem+json" });
           res.end(
@@ -180,7 +338,7 @@ test.before(async () => {
         }
         if (
           current === "SIGNING" &&
-          (id !== "C-AGREED-RECOVERY" || recoveryLockOwner === parsed.sagaId)
+          (id !== "C-AGREED-RECOVERY" || recoveryLockOwner === sagaId)
         ) {
           contractStates.set(id, "AGREED");
         }
@@ -193,21 +351,16 @@ test.before(async () => {
           return;
         }
         contractStates.set(id, "ACTIVE");
+      } else {
+        res.writeHead(400, { "Content-Type": "application/problem+json" });
+        res.end(JSON.stringify({ status: 400, code: "INVALID_OPTION:action" }));
+        return;
       }
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(
         JSON.stringify({
           success: true,
-          data: {
-            id,
-            status: contractStates.get(id),
-            ...(id === deviceContractId
-              ? {
-                  signing: deviceSetup,
-                  snapshot: deviceSetup.snapshot,
-                }
-              : {}),
-          },
+          data: mockContractRecord(id).contract,
         }),
       );
       return;
@@ -1417,5 +1570,142 @@ test("BR-A12: demo evidence fixtures return precise rejection reasons and matchi
       emitted[0].event.type,
       fixture.expectedReason ? "evidence.rejected" : "evidence.verified",
     );
+  }
+});
+
+test("Contract API alignment: LOCK/ACTIVATE send {action, version} without sagaId, UNLOCK compensates, 409 version retries once, getSetup builds signers from /contracts/:id and /package", async () => {
+  const buyer = tokenFor("u-buyer", "CONTRACT_OWNER", "ORG-BUYER");
+  const supplier = tokenFor("u-supplier", "SUPPLIER", "ORG-SUPPLIER");
+
+  // 1. getSetup reads GET /contracts/:id and filters eligible members with signing permission when explicit signers are absent
+  const membersOnlyId = "C-SETUP-MEMBERS";
+  contractStates.set(membersOnlyId, "AGREED");
+  contractVersions.set(membersOnlyId, 4);
+  contractFixtures.set(membersOnlyId, {
+    title: "Setup Derived From Members",
+    organizationId: "ORG-BUYER",
+    supplierId: "ORG-SUPPLIER",
+    members: [
+      { userId: "u-auditor", party: "BUYER", role: "ADMIN_AUDITOR" },
+      { userId: "u-supplier", party: "SUPPLIER", role: "SUPPLIER" },
+      { userId: "u-buyer", party: "BUYER", role: "CONTRACT_OWNER" },
+    ],
+  });
+  const setupRes = await signingRequest(
+    `/signing-sessions/contracts/${membersOnlyId}/setup`,
+    buyer,
+  );
+  assert.equal(setupRes.status, 200);
+  const setupData = (await setupRes.json()).data;
+  assert.equal(setupData.title, "Setup Derived From Members");
+  assert.equal(setupData.status, "AGREED");
+  assert.deepEqual(
+    setupData.signers.map((s) => ({
+      stepNo: s.stepNo,
+      signerUserId: s.signerUserId,
+      party: s.party,
+      organizationId: s.organizationId,
+    })),
+    [
+      {
+        stepNo: 1,
+        signerUserId: "u-buyer",
+        party: "BUYER",
+        organizationId: "ORG-BUYER",
+      },
+      {
+        stepNo: 2,
+        signerUserId: "u-supplier",
+        party: "SUPPLIER",
+        organizationId: "ORG-SUPPLIER",
+      },
+    ],
+  );
+
+  // 2. One 409 VERSION_CONFLICT triggers re-reading version once and succeeds with exact { action, version }
+  const retryId = "C-VERSION-RETRY";
+  contractStates.set(retryId, "AGREED");
+  contractVersions.set(retryId, 2);
+  contractFixtures.set(retryId, {
+    members: [
+      { userId: "u-buyer", party: "BUYER", role: "CONTRACT_OWNER" },
+      { userId: "u-supplier", party: "SUPPLIER", role: "SUPPLIER" },
+    ],
+  });
+  forcedVersionConflicts.set(retryId, 1);
+  const beforeLen = transitionRequests.length;
+  const createdRes = await signingRequest("/signing-sessions", buyer, "POST", {
+    contractId: retryId,
+  });
+  assert.equal(createdRes.status, 201, await createdRes.clone().text());
+  const retryCalls = transitionRequests
+    .slice(beforeLen)
+    .filter((entry) => entry.id === retryId);
+  assert.equal(retryCalls.length, 2);
+  assert.deepEqual(retryCalls[0].bodyKeys, ["action", "version"]);
+  assert.equal(retryCalls[0].action, "LOCK");
+  assert.equal(retryCalls[0].version, 2);
+  assert.equal(retryCalls[1].action, "LOCK");
+  assert.equal(retryCalls[1].version, 3);
+  assert.match(retryCalls[0].idempotencyKey, /:START_SIGNING$/);
+
+  const retrySession = (await createdRes.json()).data;
+  assert.equal(
+    (
+      await signingRequest(
+        `/signing-sessions/${retrySession.id}/steps/1/sign`,
+        buyer,
+        "POST",
+        { method: "USB_TOKEN" },
+        "retry-sign-1",
+      )
+    ).status,
+    200,
+  );
+  const actBefore = transitionRequests.length;
+  assert.equal(
+    (
+      await signingRequest(
+        `/signing-sessions/${retrySession.id}/steps/2/sign`,
+        supplier,
+        "POST",
+        { method: "USB_TOKEN" },
+        "retry-sign-2",
+      )
+    ).status,
+    200,
+  );
+  const activateCall = transitionRequests
+    .slice(actBefore)
+    .find((entry) => entry.id === retryId && entry.action === "ACTIVATE");
+  assert.ok(activateCall);
+  assert.deepEqual(activateCall.bodyKeys, ["action", "version"]);
+  assert.equal(activateCall.version, 3);
+
+  // 3. Persistent 409 VERSION_CONFLICT stops after 1 retry (2 total attempts) and returns 409
+  const failConflictId = "C-VERSION-FAIL";
+  contractStates.set(failConflictId, "AGREED");
+  contractVersions.set(failConflictId, 1);
+  forcedVersionConflicts.set(failConflictId, 5);
+  const failBefore = transitionRequests.length;
+  const conflictRes = await signingRequest("/signing-sessions", buyer, "POST", {
+    contractId: failConflictId,
+  });
+  assert.equal(conflictRes.status, 409);
+  assert.equal((await conflictRes.json()).code, "VERSION_CONFLICT");
+  assert.equal(
+    transitionRequests.slice(failBefore).filter((e) => e.id === failConflictId)
+      .length,
+    2,
+  );
+
+  // 4. Verify F3 compensation sends UNLOCK with { action: "UNLOCK", version }
+  const unlockCalls = transitionRequests.filter(
+    (entry) => entry.action === "UNLOCK",
+  );
+  assert.ok(unlockCalls.length > 0);
+  for (const call of unlockCalls) {
+    assert.deepEqual(call.bodyKeys, ["action", "version"]);
+    assert.match(call.idempotencyKey, /:COMPENSATE_SIGNING$/);
   }
 });
