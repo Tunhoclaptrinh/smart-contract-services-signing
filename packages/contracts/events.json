@@ -175,6 +175,31 @@
         "version"
       ],
       "recipientIds": false
+    },
+    {
+      "type": "permissions.changed",
+      "producer": "identity",
+      "consumers": [
+        "identity",
+        "contract",
+        "signing",
+        "execution",
+        "payment",
+        "audit"
+      ],
+      "status": "implemented",
+      "meaning": "Versioned runtime permission matrix committed with hash-chain audit and the transactional outbox. Consumers persist newer snapshots and reload guards.",
+      "data": ["matrix"],
+      "recipientIds": false
+    },
+    {
+      "type": "permissions.sync_requested",
+      "producer": "every replica (contract, signing, execution, payment, audit)",
+      "consumers": ["identity"],
+      "status": "implemented",
+      "meaning": "A newly started replica requests the latest committed permission snapshot. Identity responds with permissions.changed.",
+      "data": [],
+      "recipientIds": false
     }
   ]
 }

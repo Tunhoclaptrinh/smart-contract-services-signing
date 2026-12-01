@@ -542,6 +542,18 @@
             "SYSTEM_ADMIN": "all",
             "AUDITOR": "all"
           }
+        },
+        {
+          "key": "administration:read",
+          "grants": {
+            "SYSTEM_ADMIN": "all"
+          }
+        },
+        {
+          "key": "administration:update",
+          "grants": {
+            "SYSTEM_ADMIN": "all"
+          }
         }
       ]
     },
@@ -627,6 +639,41 @@
           }
         }
       ]
+    },
+    {
+      "key": "audit-service",
+      "permissions": [
+        {
+          "key": "audit-entries:read",
+          "grants": {
+            "AUDITOR": "all",
+            "ADMIN_AUDITOR": "org"
+          }
+        },
+        {
+          "key": "audit-entries:verify",
+          "grants": {
+            "AUDITOR": "all"
+          }
+        },
+        {
+          "key": "dlq:manage",
+          "grants": {
+            "SYSTEM_ADMIN": "all"
+          }
+        }
+      ]
+    },
+    {
+      "key": "execution",
+      "permissions": [
+        {
+          "key": "contract-imports:create",
+          "grants": {
+            "SYSTEM_ADMIN": "all"
+          }
+        }
+      ]
     }
   ],
   "recordScopes": {
@@ -640,5 +687,16 @@
       "memberIdKeys": ["userId", "id"],
       "assignedFields": ["assignedTo", "assigneeId", "duties"]
     }
+  },
+  "maxScope": {
+    "CONTRACT_OWNER": "all",
+    "FINANCE_APPROVER": "org",
+    "SECONDARY_APPROVER": "org",
+    "LEGAL_REVIEWER": "all",
+    "ADMIN_AUDITOR": "all",
+    "SYSTEM_ADMIN": "all",
+    "AUDITOR": "all",
+    "SUPPLIER": "org",
+    "ORG_ADMIN": "org"
   }
 }

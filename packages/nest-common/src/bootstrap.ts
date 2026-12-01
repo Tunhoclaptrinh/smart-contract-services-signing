@@ -22,6 +22,7 @@ import { reloadPermissions } from "./permissions";
 import { createValidationPipe } from "./problem";
 import { Repository } from "./repository";
 import { BaseService } from "./services/base.service";
+import { PermissionStore, syncPermissions } from "./permission-store";
 import { createBus } from "./bus";
 import { OutboxRelay } from "./outbox";
 import type { ServiceName } from "./events";
@@ -67,6 +68,12 @@ export async function bootstrapService(options: ServiceOptions) {
     },
   );
   await app.get(Repository).init();
+  const permissionStore = new PermissionStore(app.get(Repository));
+  await permissionStore.load();
+  // Other instances may have committed a revision in the same service database.
+  app.use((_req: Request, _res: Response, next: NextFunction) => {
+    void permissionStore.load().then(() => next(), next);
+  });
   app.setGlobalPrefix("api/v1");
   app.enableCors({
     origin: process.env.WEB_ORIGIN ? process.env.WEB_ORIGIN.split(",") : true,
@@ -111,14 +118,19 @@ export async function bootstrapService(options: ServiceOptions) {
     ),
   );
   // Outbox relay: on when BUS_URL is set (OUTBOX_RELAY=false turns it off).
-  if (process.env.BUS_URL && process.env.OUTBOX_RELAY !== "false") {
+  if (process.env.BUS_URL) {
     const bus = createBus();
+    await syncPermissions(
+      bus,
+      app.get(Repository),
+      options.name as ServiceName,
+    );
     const relay = new OutboxRelay(
       app.get(Repository),
       bus,
       options.name as ServiceName,
     );
-    relay.start();
+    if (process.env.OUTBOX_RELAY !== "false") relay.start();
     process.once("SIGTERM", () => {
       relay.stop();
       void bus.close();

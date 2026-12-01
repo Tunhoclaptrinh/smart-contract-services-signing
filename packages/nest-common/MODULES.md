@@ -29,7 +29,7 @@ gốc.
 | `auth-token.ts` | JWT RS256: identity ký bằng `JWT_PRIVATE_KEY`, công bố `publicJwks()`; nơi khác kiểm bằng `JWT_PUBLIC_KEY` hoặc `JWKS_URL` (tự tải lại khi gặp `kid` lạ, gộp các lượt gọi đồng thời thành một request JWKS); dev tự sinh khoá ở `.data-jwt` (production chỉ khi `JWT_GENERATE_KEY=true`); `JwtAuthGuard` đặt `req.user` từ claims, không gọi identity | `signActorToken`, `verifyActorTokenAsync`, `JwtAuthGuard`, `publicJwks` |
 | `permissions.ts` | Ma trận quyền từ `packages/contracts/permissions.json`, kiểm schema ngay lúc khởi động (`validatePermissionMatrix`, `loadPermissionMatrix`, `reloadPermissions`), phạm vi `all`/`org`/`own`/`assigned` và quy tắc bản ghi `recordScopes` (`isRecordVisible`); sửa được trực tiếp qua `permissions.json` mà không đổi mã; mỗi service chỉ sửa mục resource mình sở hữu | `@RequirePermission("x:read")`, `can(role, key)`, `scopeOf`, `isRecordVisible` |
 | `roles.ts`, `guards/roles.guard.ts`, `decorators/*` | Vai trò, `@Public()`, `@Roles()`, `@CurrentUser()`, `@TenantId()` | decorator trên controller |
-| `permissions.controller.ts` | `GET /permissions`: xem ma trận quyền (cần `permissions:read`) | thêm vào module |
+| `permissions.controller.ts`, `permission-store.ts` | `GET /permissions` giữ tương thích; `/permissions/effective` cho phiên đã xác thực; `GET /permissions/matrix`, `/matrix/history`, `PUT /matrix/:role/:permissionKey`, `POST /matrix/reset` chỉ `SYSTEM_ADMIN` có `administration:update`; chỉ identity ghi. DTO có scope, reason bắt buộc, version chống ghi đè. | `PermissionStore`, `syncPermissions`, `PermissionChange`, `EditableScope` |
 
 ## Dữ liệu và nhật ký
 
@@ -116,3 +116,25 @@ Toán tử theo kiểu: chuỗi `eq ne in nin contains startsWith isNull`; số 
 
 `packages/nest-common/test/*.test.mjs` (chạy trên `dist`, `pnpm test`): `problem`, `money`, `permissions`, `list-engine`,
 `import`, `export`, `auth-token`, `service-client`, `idempotency`, `events`, `outbox`; `postgres.test.mjs` chạy khi có `DATABASE_URL`.
+
+## Ma trận phân quyền lúc chạy
+
+`PermissionMatrix.maxScope` là bảng giới hạn từng vai trò (`own` và `assigned` không bao hàm nhau).
+`validatePermissionMatrix` kiểm giới hạn ngay khi tải; `reloadPermissions(path | matrix)` kiểm rồi thay
+bảng tra cứu và quy tắc bản ghi cùng lúc; `getPermissionMatrix()` trả bản sao để không sửa lén cache.
+`none` ở API nghĩa là xoá grant, không lưu một grant cho phép với scope `none`.
+
+Identity là chủ `permission-versions`: revision gồm matrix, version tăng dần, actorId, actorRole,
+changes (role, permissionKey, before, after), reason và thời gian. `PermissionStore.update/reset`
+ghi revision + outbox `permissions.changed` + từng mục audit chuỗi băm trong cùng `Repository.transact`.
+ID revision xác định theo phiên bản, Mongo có unique index; Postgres dùng advisory lock của Repository.
+Lý do rỗng bị từ chối, version cũ trả 409 `VERSION_CONFLICT`. Reset cũng kiểm toàn bộ thay đổi:
+không thể dùng reset để tự nâng quyền. Không tước hoặc thu hẹp bất kỳ `administration:*` của
+`SYSTEM_ADMIN`: vì grant theo vai trò nên thay đổi đó ảnh hưởng cả quản trị cuối cùng.
+
+`bootstrapService` nạp revision đã lưu trước listen, đọc lại revision ở mỗi request cho nhiều instance
+cùng database. Khi có `BUS_URL`, `syncPermissions` đăng ký queue bền `<service>.permissions`, chỉ nhận
+snapshot từ identity, lưu bản mới hơn vào kho riêng rồi nạp nóng; không đọc database service khác.
+Service mới gửi `permissions.sync_requested`; identity gửi lại snapshot hiện tại. Outbox tiếp tục
+relay khi bus gián đoạn. Đồng bộ giữa service có độ trễ của bus; không dùng token cũ làm nguồn quyền.
+Triển khai bản chassis này tới mọi service Node để bật consumer; decision dùng adapter HTTP riêng.

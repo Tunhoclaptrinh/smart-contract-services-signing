@@ -56,6 +56,7 @@ export class Repository implements OnModuleDestroy {
         .createConnection(process.env.MONGO_URI)
         .asPromise();
       for (const name of [
+        "permission-versions",
         "organizations",
         "users",
         "contract-drafts",

@@ -148,6 +148,17 @@ jobs:
             -v "$PWD:/work" -w /work node:24-bookworm-slim \
             node --test packages/nest-common/test/amqp-dlq.test.mjs
       - if: steps.has.outputs.compose == 'true'
+        name: Run E2E integration flow (identity → contract → signing → execution → audit)
+        working-directory: btl-backend
+        run: |
+          node scripts/e2e.mjs --require-steps 1,2,3,4,5,6,7,8,9,10 --out e2e-results.json
+      - if: always() && steps.has.outputs.compose == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: btl-backend/e2e-results.json
+          if-no-files-found: ignore
+      - if: steps.has.outputs.compose == 'true'
         name: Run MS-R8 fault experiments (F1-F4)
         working-directory: btl-backend
         run: |
