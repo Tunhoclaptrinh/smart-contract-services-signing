@@ -80,6 +80,7 @@ beforeEach(async () => {
   delete process.env.SIGNER_KEY_FINGERPRINT;
   caPrivateKey = undefined;
   caPublicKey = undefined;
+  let providerTransaction;
   delete process.env.SIGNING_DEMO_MODE;
   pkg = terms();
   state = "AGREED";
@@ -98,6 +99,10 @@ beforeEach(async () => {
       packageReads++;
       return send(200, pkg);
     }
+    if (req.method === "GET" && req.url === "/api/v1/signatures/provider-tx")
+      return providerTransaction
+        ? send(200, providerTransaction)
+        : send(404, "TRANSACTION_NOT_FOUND");
     if (req.method === "GET")
       return send(200, {
         id,
@@ -112,19 +117,35 @@ beforeEach(async () => {
     let raw = "";
     for await (const chunk of req) raw += chunk;
     const body = JSON.parse(raw);
-    if (req.url === "/api/v1/signatures" && caPrivateKey)
-      return send(200, {
+    if (req.url === "/api/v1/signatures" && caPrivateKey) {
+      if (!body.requiresConfirmation || body.confirmationMode !== "TOKEN_PIN")
+        return send(400, "CONFIRMATION_REQUIRED");
+      providerTransaction = {
         id: "provider-tx",
-        status: "SIGNED",
-        result: {
-          algorithm: "Ed25519",
-          publicKey: caPublicKey,
-          keyFingerprint: process.env.SIGNER_KEY_FINGERPRINT,
-          signature: sign(null, Buffer.from(body.hash), caPrivateKey).toString(
-            "base64",
-          ),
-        },
-      });
+        status: "PENDING",
+        hash: body.hash,
+      };
+      return send(202, providerTransaction);
+    }
+    if (
+      req.url === "/api/v1/signatures/provider-tx/approve" &&
+      providerTransaction
+    ) {
+      if (body.decision !== "APPROVE" || body.code !== "1234")
+        return send(422, "DEVICE_CODE_INVALID");
+      providerTransaction.status = "SIGNED";
+      providerTransaction.result = {
+        algorithm: "Ed25519",
+        publicKey: caPublicKey,
+        keyFingerprint: process.env.SIGNER_KEY_FINGERPRINT,
+        signature: sign(
+          null,
+          Buffer.from(providerTransaction.hash),
+          caPrivateKey,
+        ).toString("base64"),
+      };
+      return send(200, { status: "SIGNED" });
+    }
     calls.push(body.action);
     if (body.action === "LOCK") {
       state = "SIGNING";
@@ -237,15 +258,8 @@ test("complete contract terms pass unchanged into the PDF, frozen session and ac
     "caller-token",
   );
   assert.deepEqual(session.contractSnapshot, pkg);
-  const outcome = await signing.signStep(
-    session.id,
-    1,
-    { method: "USB_TOKEN" },
-    actor,
-    "sign-valid",
-    "caller-token",
-  );
-  assert.equal(outcome.body.session.status, "COMPLETED");
+  await confirmTokenSigning(session.id, "sign-valid");
+  assert.equal((await signing.getSession(session.id)).status, "COMPLETED");
   assert.equal(state, "ACTIVE");
   const events = (await repo.list("outbox")).filter(
     (row) => row.event?.type === "contract.activated",
@@ -295,19 +309,35 @@ async function corruptFrozenSession() {
   return session;
 }
 
-test("a corrupt activation snapshot returns 409, records saga failure, cancels activation and unlocks", async () => {
-  const session = await corruptFrozenSession();
-  await incomplete(
-    signing.signStep(
-      session.id,
-      1,
-      { method: "USB_TOKEN" },
-      actor,
-      "sign-invalid",
-      "caller-token",
-    ),
-    "ruleSet",
+async function confirmTokenSigning(sessionId, key) {
+  const request = await signing.signStep(
+    sessionId,
+    1,
+    { method: "USB_TOKEN" },
+    actor,
+    key,
+    "caller-token",
   );
+  assert.equal(request.httpStatus, 202);
+  const challenge = await signing.deviceChallenge(sessionId, 1, actor);
+  assert.equal(challenge.confirmationMode, "TOKEN_PIN");
+  await signing.approveDevice(
+    sessionId,
+    1,
+    {
+      transactionId: challenge.transactionId,
+      decision: "APPROVE",
+      code: "1234",
+    },
+    actor,
+    "caller-token",
+  );
+  await signing.reconcileOnce();
+}
+
+test("a corrupt activation snapshot records saga failure, cancels activation and unlocks", async () => {
+  const session = await corruptFrozenSession();
+  await confirmTokenSigning(session.id, "sign-invalid");
   assert.equal(state, "AGREED");
   assert.deepEqual(calls, ["LOCK", "UNLOCK"]);
   assert.equal((await signing.getSession(session.id)).status, "CANCELLED");
@@ -342,27 +372,16 @@ test("a corrupt activation snapshot returns 409, records saga failure, cancels a
 test("failed S2 unlock persists across restart and retries compensation, never activation", async () => {
   const session = await corruptFrozenSession();
   unlockAvailable = false;
-  await assert.rejects(
-    signing.signStep(
-      session.id,
-      1,
-      { method: "USB_TOKEN" },
-      actor,
-      "sign-retry",
-      "caller-token",
-    ),
-    /SAGA_COMPENSATION_PENDING/,
-  );
+  await confirmTokenSigning(session.id, "sign-retry");
   assert.equal(state, "SIGNING");
   assert.ok(
     (await repo.list("saga-log")).some(
       (row) => row.step === "COMPENSATE_S2" && row.status === "PENDING",
     ),
   );
-  assert.equal(
-    (await repo.list("signing-requests")).length,
-    0,
-    "not mistaken for a provider outage",
+  assert.deepEqual(
+    (await repo.list("signing-requests")).map((row) => row.status),
+    ["FAILED"],
   );
   await repo.onModuleDestroy();
   unlockAvailable = true;
@@ -406,18 +425,11 @@ test("remote signing does not turn a pending S2 compensation into a provider req
   signing = new SigningService(repo, documents);
   const session = await corruptFrozenSession();
   unlockAvailable = false;
-  await assert.rejects(
-    signing.signStep(
-      session.id,
-      1,
-      { method: "USB_TOKEN" },
-      actor,
-      "remote-sign-invalid",
-      "caller-token",
-    ),
-    /SAGA_COMPENSATION_PENDING/,
+  await confirmTokenSigning(session.id, "remote-sign-invalid");
+  assert.deepEqual(
+    (await repo.list("signing-requests")).map((row) => row.status),
+    ["FAILED"],
   );
-  assert.equal((await repo.list("signing-requests")).length, 0);
   assert.equal(state, "SIGNING");
   unlockAvailable = true;
   await signing.reconcileOnce();
