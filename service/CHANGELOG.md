@@ -2,6 +2,7 @@
 
 ## Chưa phát hành
 
+- Gắn danh sách tài khoản đã ký vào `data.recipientIds` của `contract.activated` để Audit gửi thông báo khi hợp đồng có hiệu lực.
 - Bắt buộc xác nhận thiết bị cho ba phương thức ký số. USB Token dùng PIN demo, SmartCA duyệt yêu cầu và MySign dùng OTP qua hộp tin nhắn mô phỏng.
 
 ## Chưa phát hành — bỏ dữ liệu thay thế trong gói ký
