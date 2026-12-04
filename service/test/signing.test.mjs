@@ -938,12 +938,15 @@ test("BR-A09, BR-A10, Idempotency-Key, S2 activation, verifications, and public 
   });
   assert.equal(v202.status, 202);
   const vId = (await v202.json()).data.id;
-  await new Promise((r) => setTimeout(r, 80));
-  const vGet = await fetch(`${base}/verifications/${vId}`, {
-    headers: { authorization: `Bearer ${buyerTok}` },
+  // The job runs in the background; poll instead of a fixed pause so a slow runner still passes.
+  const vData = await waitForSigningState(async () => {
+    const vGet = await fetch(`${base}/verifications/${vId}`, {
+      headers: { authorization: `Bearer ${buyerTok}` },
+    });
+    assert.equal(vGet.status, 200);
+    const { data } = await vGet.json();
+    return data.status !== "VERIFYING" && data;
   });
-  assert.equal(vGet.status, 200);
-  const vData = (await vGet.json()).data;
   assert.equal(vData.status, "VERIFIED");
   assert.equal(vData.evidence.contentIntact, true);
 
