@@ -889,13 +889,21 @@ test("BR-A09, BR-A10, Idempotency-Key, S2 activation, verifications, and public 
   const outboxRows = JSON.parse(
     readFileSync(join(dataDir, "records.json"), "utf8"),
   ).outbox;
-  assert.ok(
-    outboxRows.some(
-      (row) =>
-        row.event?.type === "contract.activated" &&
-        row.event?.data?.package?.schema === "SCW_CONTRACT_PACKAGE_V1",
-    ),
+  const activations = outboxRows.filter(
+    (row) =>
+      row.event?.type === "contract.activated" &&
+      row.event.subject.id === session.contractId,
   );
+  assert.equal(activations.length, 1);
+  assert.equal(activations[0].event.version, 1);
+  assert.equal(
+    activations[0].event.data.package.schema,
+    "SCW_CONTRACT_PACKAGE_V1",
+  );
+  assert.deepEqual(activations[0].event.data.recipientIds, [
+    "u-buyer",
+    "u-supplier",
+  ]);
 
   // 7. Public verify (no auth) -> VALID for sealed hash, UNKNOWN for random hash
   const pubValid = await fetch(`${base}/public/verify?hash=${doc.sha256}`);
