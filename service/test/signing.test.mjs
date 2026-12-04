@@ -91,6 +91,7 @@ let simPort;
 let signingChild;
 let signingPort;
 let base;
+let directoryReads = 0;
 
 function tokenFor(id, role = "CONTRACT_OWNER", org = "ORG-BUYER") {
   return signActorToken({
@@ -229,6 +230,27 @@ test.before(async () => {
     for await (const chunk of req) body += chunk;
     const parsed = body ? JSON.parse(body) : {};
     const urlPath = (req.url ?? "").split("?")[0];
+
+    if (req.method === "GET" && urlPath === "/api/v1/directory/people") {
+      directoryReads++;
+      const organization = new URL(
+        req.url,
+        "http://localhost",
+      ).searchParams.get("organizationId");
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(
+        JSON.stringify({
+          success: true,
+          data: {
+            items:
+              organization === "ORG-SUPPLIER"
+                ? [{ userId: "u-supplier", name: "Vũ Thanh Hà" }]
+                : [],
+          },
+        }),
+      );
+      return;
+    }
 
     const getMatch = /^\/api\/v1\/contracts\/([^/]+)$/.exec(urlPath);
     if (req.method === "GET" && getMatch) {
@@ -408,6 +430,7 @@ test.before(async () => {
       TRUST_DIR: trustDir,
       API_PORT: String(signingPort),
       CONTRACT_URL: `http://127.0.0.1:${contractPort}`,
+      IDENTITY_URL: `http://127.0.0.1:${contractPort}`,
       SIGNER_URL: `http://127.0.0.1:${simPort}`,
       SIGNER_KEY_FINGERPRINT: simulatorFingerprint,
       RECONCILE_INTERVAL_MS: "500",
@@ -729,6 +752,24 @@ test("BR-A09, BR-A10, Idempotency-Key, S2 activation, verifications, and public 
     "SIGNING_REJECTION_NOT_ALLOWED",
   );
   assert.equal(contractStates.get("C-AGREED-1"), "SIGNING");
+  const supplierDirectoryReads = directoryReads;
+  assert.equal(
+    session.steps.find(({ signerUserId }) => signerUserId === "u-supplier")
+      .signerName,
+    "Vũ Thanh Hà",
+  );
+  const supplierSession = await signingRequest(
+    `/signing-sessions/${session.id}`,
+    supplierTok,
+  );
+  assert.equal(supplierSession.status, 200);
+  assert.equal(
+    (await supplierSession.json()).data.steps.find(
+      ({ signerUserId }) => signerUserId === "u-supplier",
+    ).signerName,
+    "Vũ Thanh Hà",
+  );
+  assert.equal(directoryReads, supplierDirectoryReads);
   const supplierDocument = await fetch(`${base}/documents/${doc.id}/content`, {
     headers: { authorization: `Bearer ${supplierTok}` },
   });

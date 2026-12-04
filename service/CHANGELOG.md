@@ -2,6 +2,7 @@
 
 ## Chưa phát hành
 
+- Lưu tên hiển thị của người ký từ danh bạ Identity khi lập phiên, để nhà cung cấp xem tên mà không cần quyền tra danh bạ.
 - Bắt buộc xác nhận thiết bị cho ba phương thức ký số. USB Token dùng PIN demo, SmartCA duyệt yêu cầu và MySign dùng OTP qua hộp tin nhắn mô phỏng.
 
 ## Chưa phát hành — bỏ dữ liệu thay thế trong gói ký

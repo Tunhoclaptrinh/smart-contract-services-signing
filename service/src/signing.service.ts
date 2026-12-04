@@ -337,6 +337,10 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
     timeoutMs: 2000,
     retries: 2,
   });
+  private readonly identityClient = ServiceClient.fromEnv("identity", {
+    timeoutMs: 1500,
+    retries: 0,
+  });
   private readonly signerClient = ServiceClient.fromEnv("signer", {
     timeoutMs: 3000,
     retries: 0,
@@ -521,12 +525,77 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  async getSetup(contractId: string, token?: string) {
+  private async resolveSignerNames<
+    T extends {
+      signerUserId?: string;
+      signerName?: string;
+      organizationId?: string;
+    },
+  >(signers: T[], actor: Actor, token?: string) {
+    const names = new Map<string, Map<string, string>>();
+    if (
+      process.env.IDENTITY_URL &&
+      token &&
+      can(actor.role, "contracts:draft-write")
+    ) {
+      const organizations = new Set(
+        signers
+          .filter(
+            ({ signerUserId }) => signerUserId && signerUserId !== actor.id,
+          )
+          .flatMap(({ organizationId }) =>
+            organizationId ? [organizationId] : [],
+          ),
+      );
+      await Promise.all(
+        [...organizations].map(async (organizationId) => {
+          const query =
+            organizationId === actor.organizationId
+              ? ""
+              : `?organizationId=${encodeURIComponent(organizationId)}`;
+          const directory = await this.identityClient
+            .get<{ items: Array<{ userId: string; name: string }> }>(
+              `/directory/people${query}`,
+              { token },
+            )
+            .catch(() => undefined);
+          if (Array.isArray(directory?.items)) {
+            names.set(
+              organizationId,
+              new Map(
+                directory.items.map(({ userId, name }) => [userId, name]),
+              ),
+            );
+          }
+        }),
+      );
+    }
+    return signers.map((signer) => {
+      const accountName =
+        signer.signerUserId === actor.id
+          ? actor.displayName
+          : names
+              .get(signer.organizationId ?? "")
+              ?.get(signer.signerUserId ?? "");
+      return {
+        ...signer,
+        signerName:
+          accountName?.trim() || signer.signerName || signer.signerUserId || "",
+      };
+    });
+  }
+
+  async getSetup(contractId: string, actor: Actor, token?: string) {
     const { title, status, documentId, signers } = await this.fetchSetup(
       contractId,
       token,
     );
-    return { title, status, documentId, signers };
+    return {
+      title,
+      status,
+      documentId,
+      signers: await this.resolveSignerNames(signers, actor, token),
+    };
   }
 
   async generateDocument(contractId: string, actor: Actor, token?: string) {
@@ -684,7 +753,7 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
               },
             ];
 
-      const steps: SigningStep[] = rawSigners.map((s, idx) => {
+      const assignedSteps = rawSigners.map<SigningStep>((s, idx) => {
         const party = s.party ?? (idx === 0 ? "BUYER" : "SUPPLIER");
         const partyOrg =
           locked.snapshot?.parties?.[party === "BUYER" ? "buyer" : "supplier"]
@@ -701,6 +770,7 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
           proof: null,
         };
       });
+      const steps = await this.resolveSignerNames(assignedSteps, actor, token);
 
       const now = new Date().toISOString();
       const session: SigningSessionRecord = {
