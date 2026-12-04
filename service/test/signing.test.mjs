@@ -808,7 +808,7 @@ test("BR-A09, BR-A10, Idempotency-Key, S2 activation, verifications, and public 
   assert.equal(rTurn.status, 409);
   assert.equal((await rTurn.json()).code, "NOT_YOUR_TURN");
 
-  // 3. Buyer signs step 1 -> 200 SIGNED
+  // 3. Buyer requests step 1, then confirms on the device.
   const rSign1 = await fetch(
     `${base}/signing-sessions/${session.id}/steps/1/sign`,
     {
@@ -821,9 +821,10 @@ test("BR-A09, BR-A10, Idempotency-Key, S2 activation, verifications, and public 
       body: JSON.stringify({ method: "VNPT_SMARTCA" }),
     },
   );
-  assert.equal(rSign1.status, 200);
+  assert.equal(rSign1.status, 202);
+  await approveAndWait(`/signing-sessions/${session.id}/steps/1`, buyerTok);
 
-  // 4. Replay same Idempotency-Key -> replayed 200
+  // 4. Replay same Idempotency-Key -> replayed 202
   const rReplay = await fetch(
     `${base}/signing-sessions/${session.id}/steps/1/sign`,
     {
@@ -836,7 +837,7 @@ test("BR-A09, BR-A10, Idempotency-Key, S2 activation, verifications, and public 
       body: JSON.stringify({ method: "VNPT_SMARTCA" }),
     },
   );
-  assert.equal(rReplay.status, 200);
+  assert.equal(rReplay.status, 202);
   assert.equal(rReplay.headers.get("idempotent-replayed"), "true");
 
   // 5. Buyer signs step 1 again with different key -> 409 ALREADY_SIGNED
@@ -855,7 +856,7 @@ test("BR-A09, BR-A10, Idempotency-Key, S2 activation, verifications, and public 
   assert.equal(rAgain.status, 409);
   assert.equal((await rAgain.json()).code, "ALREADY_SIGNED");
 
-  // 6. Supplier signs step 2 -> 200 SIGNED, contract ACTIVE, outbox has contract.activated
+  // 6. Supplier confirms step 2 and the contract becomes ACTIVE.
   const rSign2 = await fetch(
     `${base}/signing-sessions/${session.id}/steps/2/sign`,
     {
@@ -868,7 +869,8 @@ test("BR-A09, BR-A10, Idempotency-Key, S2 activation, verifications, and public 
       body: JSON.stringify({ method: "USB_TOKEN" }),
     },
   );
-  assert.equal(rSign2.status, 200);
+  assert.equal(rSign2.status, 202);
+  await approveAndWait(`/signing-sessions/${session.id}/steps/2`, supplierTok);
   assert.equal(contractStates.get("C-AGREED-1"), "ACTIVE");
 
   const outboxRows = JSON.parse(
@@ -1012,7 +1014,11 @@ test("BR-A09, BR-A10, Idempotency-Key, S2 activation, verifications, and public 
     { method: "VNPT_SMARTCA" },
     "sign-duplicate-content",
   );
-  assert.equal(signed.status, 200);
+  assert.equal(signed.status, 202);
+  await approveAndWait(
+    `/signing-sessions/${duplicateSession.id}/steps/1`,
+    buyerTok,
+  );
   const ambiguous = await fetch(`${base}/public/verify?hash=${doc.sha256}`);
   assert.deepEqual((await ambiguous.json()).data, {
     status: "VALID",
@@ -1069,14 +1075,7 @@ test("provider outage returns 202 and reconciliation completes after restart", a
     `http://127.0.0.1:${simPort}/health`,
     "restarted simulator",
   );
-  for (let i = 0; i < 80; i++) {
-    const res = await fetch(`${base}/signing-sessions/${session.id}`, {
-      headers: { authorization: `Bearer ${tok}` },
-    });
-    if ((await res.json()).data.status === "COMPLETED") return;
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  assert.fail("pending signature was not reconciled");
+  await approveAndWait(`/signing-sessions/${session.id}/steps/1`, tok);
 });
 
 test("a simulator slower than the three-second timeout returns 202", async () => {
@@ -1135,6 +1134,42 @@ async function signingRequest(path, token, method = "GET", body, key) {
     body:
       body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
   });
+}
+
+async function approveAndWait(stepPath, token) {
+  const challengePath = stepPath + "/challenge";
+  const challenge = await waitForSigningState(async () => {
+    const { data } = await (await signingRequest(challengePath, token)).json();
+    return data?.status === "PENDING" && data;
+  });
+  const approved = await signingRequest(challengePath, token, "POST", {
+    transactionId: challenge.transactionId,
+    decision: "APPROVE",
+    code: challenge.confirmationMode === "TOKEN_PIN" ? "1234" : challenge.code,
+  });
+  assert.equal(approved.status, 201, await approved.clone().text());
+  const [sessionPath, stepNo] = stepPath.split("/steps/");
+  await waitForSigningState(async () => {
+    const { data } = await (await signingRequest(sessionPath, token)).json();
+    return (
+      data.steps.find((step) => step.stepNo === Number(stepNo))?.status ===
+        "SIGNED" &&
+      (data.steps.some((step) => step.stepNo > Number(stepNo)) ||
+        data.status === "COMPLETED")
+    );
+  });
+}
+
+async function requestAndApprove(stepPath, token, key) {
+  const requested = await signingRequest(
+    stepPath + "/sign",
+    token,
+    "POST",
+    { method: "USB_TOKEN" },
+    key,
+  );
+  assert.equal(requested.status, 202, await requested.clone().text());
+  await approveAndWait(stepPath, token);
 }
 
 async function waitForSigningState(read) {
@@ -1231,18 +1266,7 @@ test("corrects a declined session with a revised PDF, retains participants and p
     ).status,
     409,
   );
-  assert.equal(
-    (
-      await signingRequest(
-        oldPath + "/steps/1/sign",
-        buyer,
-        "POST",
-        { method: "USB_TOKEN" },
-        "before-correction",
-      )
-    ).status,
-    200,
-  );
+  await requestAndApprove(oldPath + "/steps/1", buyer, "before-correction");
   const stepPath = oldPath + "/steps/2";
   const pending = await signingRequest(
     stepPath + "/sign",
@@ -1377,31 +1401,165 @@ test("corrects a declined session with a revised PDF, retains participants and p
   assert.equal((await retried.json()).data.id, current.id);
   assert.equal(contractStates.get(contractId), "SIGNING");
   const newPath = `/signing-sessions/${current.id}`;
-  assert.equal(
-    (
-      await signingRequest(
-        newPath + "/steps/1/sign",
+  await requestAndApprove(newPath + "/steps/1", buyer, "corrected-buyer");
+  await requestAndApprove(newPath + "/steps/2", supplier, "corrected-supplier");
+  assert.equal(contractStates.get(contractId), "ACTIVE");
+});
+
+test("local signing enforces the simulated confirmation for each digital method", async (t) => {
+  const localDataDir = mkdtempSync(join(tmpdir(), "signing-device-test-"));
+  const previousBase = base;
+  const localPort = signingPort + 100;
+  const local = spawn(process.execPath, ["dist/main.js"], {
+    env: {
+      ...process.env,
+      STORAGE_DRIVER: "file",
+      SIGNING_DEMO_MODE: "1",
+      DATA_DIR: localDataDir,
+      TRUST_DIR: join(localDataDir, "trust"),
+      API_PORT: String(localPort),
+      CONTRACT_URL: `http://127.0.0.1:${contractPort}`,
+      SIGNER_URL: "",
+      RECONCILE_INTERVAL_MS: "200",
+    },
+    stdio: "ignore",
+  });
+  t.after(async () => {
+    base = previousBase;
+    if (local.exitCode === null && local.signalCode === null) {
+      const closed = once(local, "close");
+      local.kill();
+      await closed;
+    }
+    rmSync(localDataDir, { recursive: true, force: true });
+  });
+  base = `http://127.0.0.1:${localPort}/api/v1`;
+  await waitForHealth(`${base}/health`, "local signing");
+  const buyer = tokenFor("u-buyer");
+
+  for (const method of ["USB_TOKEN", "VNPT_SMARTCA", "VIETTEL_MYSIGN"]) {
+    await t.test(method, async () => {
+      const contractId = `C-DEVICE-${method}`;
+      contractStates.set(contractId, "AGREED");
+      contractFixtures.set(contractId, {
+        signers: [{ party: "BUYER", userId: "u-buyer" }],
+        members: [
+          { userId: "u-buyer", party: "BUYER", role: "CONTRACT_OWNER" },
+        ],
+      });
+      const generated = await signingRequest(
+        `/signing-sessions/contracts/${contractId}/document`,
         buyer,
         "POST",
-        { method: "USB_TOKEN" },
-        "corrected-buyer",
-      )
-    ).status,
-    200,
-  );
-  assert.equal(
-    (
-      await signingRequest(
-        newPath + "/steps/2/sign",
-        supplier,
-        "POST",
-        { method: "USB_TOKEN" },
-        "corrected-supplier",
-      )
-    ).status,
-    200,
-  );
-  assert.equal(contractStates.get(contractId), "ACTIVE");
+      );
+      assert.equal(generated.status, 201, await generated.clone().text());
+      const document = (await generated.json()).data;
+      const created = await signingRequest("/signing-sessions", buyer, "POST", {
+        contractId,
+        documentId: document.id,
+      });
+      assert.equal(created.status, 201, await created.clone().text());
+      const { id } = (await created.json()).data;
+      const path = `/signing-sessions/${id}`;
+      const challengePath = `${path}/steps/1/challenge`;
+      const requestConfirmation = (key, deviceApproval) =>
+        signingRequest(
+          `${path}/steps/1/sign`,
+          buyer,
+          "POST",
+          { method, deviceApproval },
+          key,
+        );
+      const requested = await requestConfirmation(`${method}-sign`);
+      assert.equal(requested.status, 202);
+      const duplicate = await requestConfirmation(`${method}-duplicate`, false);
+      assert.equal(
+        (await duplicate.json()).data.requestId,
+        (await requested.json()).data.requestId,
+      );
+
+      let challenge = (
+        await (await signingRequest(challengePath, buyer)).json()
+      ).data;
+      assert.equal(challenge.method, method);
+      const modes = {
+        USB_TOKEN: "TOKEN_PIN",
+        VNPT_SMARTCA: "APP_APPROVAL",
+        VIETTEL_MYSIGN: "MESSAGE_OTP",
+      };
+      assert.equal(challenge.confirmationMode, modes[method]);
+      if (method === "VIETTEL_MYSIGN") assert.match(challenge.code, /^\d{4}$/);
+      else assert.equal(challenge.code, undefined);
+      assert.ok(Date.parse(challenge.expiresAt) > Date.now());
+      const wrongCode = challenge.code === "1111" ? "2222" : "1111";
+      const submit = (approval) =>
+        signingRequest(challengePath, buyer, "POST", {
+          transactionId: challenge.transactionId,
+          ...approval,
+        });
+      if (method === "VNPT_SMARTCA") {
+        assert.equal((await submit({})).status, 409);
+        assert.equal((await submit({ decision: "REJECT" })).status, 201);
+        assert.equal(
+          (await (await signingRequest(challengePath, buyer)).json()).data
+            .status,
+          "REJECTED",
+        );
+      } else {
+        const invalid = await submit({ code: wrongCode });
+        assert.equal(invalid.status, 422);
+        assert.equal((await invalid.json()).code, "DEVICE_CODE_INVALID");
+      }
+      assert.equal(
+        (await (await signingRequest(path, buyer)).json()).data.steps[0].status,
+        "CURRENT",
+      );
+
+      if (method === "USB_TOKEN") {
+        for (let attempt = 1; attempt < 5; attempt++) {
+          const response = await submit({ code: wrongCode });
+          assert.equal(response.status, 422);
+        }
+        const blocked = (
+          await (await signingRequest(challengePath, buyer)).json()
+        ).data;
+        assert.equal(blocked.status, "REJECTED");
+        assert.equal(blocked.code, undefined);
+      }
+      if (method !== "VIETTEL_MYSIGN") {
+        const previousTransactionId = challenge.transactionId;
+        const retried = await requestConfirmation(`${method}-retry`, false);
+        assert.equal(retried.status, 202);
+        const retry = (await retried.json()).data.requestId;
+        assert.notEqual(retry, previousTransactionId);
+        challenge = (await (await signingRequest(challengePath, buyer)).json())
+          .data;
+        assert.equal(challenge.transactionId, retry);
+        assert.equal(
+          (
+            await submit({
+              transactionId: previousTransactionId,
+              decision: "APPROVE",
+              code: method === "USB_TOKEN" ? "1234" : undefined,
+            })
+          ).status,
+          409,
+        );
+      }
+
+      const approved = await submit({
+        decision: "APPROVE",
+        code: method === "USB_TOKEN" ? "1234" : challenge.code,
+      });
+      assert.equal(approved.status, 201);
+      const step = await waitForSigningState(async () => {
+        const session = (await (await signingRequest(path, buyer)).json()).data;
+        return session.steps[0].status === "SIGNED" && session.steps[0];
+      });
+      assert.equal(step.method, method);
+      assert.equal(step.proof.provider, "LOCAL_ED25519");
+    });
+  }
 });
 
 test("prepare PDF and signature positions, confirm on a device, then retry S2 activation", async () => {
@@ -1476,7 +1634,7 @@ test("prepare PDF and signature positions, confirm on a device, then retry S2 ac
     buyer,
     "POST",
     {
-      method: "VNPT_SMARTCA",
+      method: "USB_TOKEN",
       deviceApproval: true,
     },
     "tv3-device-step",
@@ -1498,23 +1656,20 @@ test("prepare PDF and signature positions, confirm on a device, then retry S2 ac
   );
   const challenge = (await (await signingRequest(challengePath, buyer)).json())
     .data;
-  assert.match(challenge.code, /^\d{4}$/);
-  const wrongCode = challenge.code === "0000" ? "0001" : "0000";
+  assert.equal(challenge.confirmationMode, "TOKEN_PIN");
+  assert.equal(challenge.code, undefined);
   const invalidCode = await signingRequest(challengePath, buyer, "POST", {
-    code: wrongCode,
+    transactionId: challenge.transactionId,
+    code: "0000",
   });
   assert.equal(invalidCode.status, 422);
   assert.equal((await invalidCode.json()).code, "DEVICE_CODE_INVALID");
-  const wrong = challenge.code === "1111" ? "2222" : "1111";
-  assert.equal(
-    (await signingRequest(challengePath, buyer, "POST", { code: wrong }))
-      .status,
-    422,
-  );
   assert.equal(
     (
       await signingRequest(challengePath, buyer, "POST", {
-        code: challenge.code,
+        transactionId: challenge.transactionId,
+        decision: "APPROVE",
+        code: "1234",
       })
     ).status,
     201,
@@ -1663,31 +1818,10 @@ test("Contract API alignment: LOCK/ACTIVATE send {action, version} without sagaI
   assert.match(retryCalls[0].idempotencyKey, /:START_SIGNING$/);
 
   const retrySession = (await createdRes.json()).data;
-  assert.equal(
-    (
-      await signingRequest(
-        `/signing-sessions/${retrySession.id}/steps/1/sign`,
-        buyer,
-        "POST",
-        { method: "USB_TOKEN" },
-        "retry-sign-1",
-      )
-    ).status,
-    200,
-  );
+  const retryPath = `/signing-sessions/${retrySession.id}`;
+  await requestAndApprove(retryPath + "/steps/1", buyer, "retry-sign-1");
   const actBefore = transitionRequests.length;
-  assert.equal(
-    (
-      await signingRequest(
-        `/signing-sessions/${retrySession.id}/steps/2/sign`,
-        supplier,
-        "POST",
-        { method: "USB_TOKEN" },
-        "retry-sign-2",
-      )
-    ).status,
-    200,
-  );
+  await requestAndApprove(retryPath + "/steps/2", supplier, "retry-sign-2");
   const activateCall = transitionRequests
     .slice(actBefore)
     .find((entry) => entry.id === retryId && entry.action === "ACTIVATE");

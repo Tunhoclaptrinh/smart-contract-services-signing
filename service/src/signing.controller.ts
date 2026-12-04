@@ -148,7 +148,7 @@ export class SigningController {
     return this.signing.approveDevice(
       id,
       step,
-      body.code,
+      body,
       actor,
       req.headers.authorization?.replace(/^Bearer\s+/i, ""),
     );

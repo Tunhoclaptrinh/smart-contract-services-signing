@@ -176,26 +176,36 @@ paths:
       responses:
         "200":
           {
-            description: "Provider status and, if pending, confirmation code and expiration",
+            description: "Challenge status, method, confirmationMode, transactionId, hash and expiration. Pending MySign challenges include a simulated OTP. Legacy requests retain their original confirmation code.",
           }
         "403": { description: "NOT_ASSIGNED_SIGNER" }
         "404": { description: "DEVICE_CHALLENGE_NOT_FOUND" }
     post:
       tags: [signing-sessions]
-      summary: Confirm the simulated device signature with the one-time code
+      summary: Approve or reject a simulated device signing request
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [code]
               properties:
-                code: { type: string, pattern: "^[0-9]{4}$" }
+                transactionId:
+                  {
+                    type: string,
+                    description: Required for new signing requests,
+                  }
+                decision: { type: string, enum: [APPROVE, REJECT] }
+                code:
+                  {
+                    type: string,
+                    pattern: "^[0-9]{4}$",
+                    description: Required when approving a PIN or OTP challenge,
+                  }
       responses:
         "201":
           {
-            description: "APPROVED. The service reconciles the resulting signature.",
+            description: "APPROVED or REJECTED. Signing reconciles the proof after approval.",
           }
         "403": { description: "NOT_ASSIGNED_SIGNER" }
         "404": { description: "DEVICE_CHALLENGE_NOT_FOUND" }
@@ -358,9 +368,9 @@ paths:
               $ref: "#/components/schemas/SignStep"
       responses:
         "200":
-          description: Step signed (and contract activated if final step)
+          description: Image signature recorded
         "202":
-          description: PENDING_PROVIDER (queued for reconciliation)
+          description: PENDING_PROVIDER. Digital methods await device confirmation and proof verification.
         "403":
           $ref: "#/components/responses/Problem"
           description: "NOT_ASSIGNED_SIGNER (BR-A09)"
@@ -498,7 +508,7 @@ components:
         deviceApproval:
           {
             type: boolean,
-            description: "Wait for simulated device confirmation for a mobile method",
+            description: "Compatibility field. USB_TOKEN, VNPT_SMARTCA and VIETTEL_MYSIGN always require device confirmation.",
           }
         documentSha256:
           type: string
