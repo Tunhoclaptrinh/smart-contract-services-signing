@@ -2,6 +2,7 @@
 
 ## Chưa phát hành
 
+- Lưu tên hiển thị của người ký từ danh bạ Identity khi lập phiên, để nhà cung cấp xem tên mà không cần quyền tra danh bạ.
 - Thêm API nội bộ cho Audit ký mã băm neo bằng Ed25519 và tra khóa công khai cũ theo `keyId` sau khi xoay khóa.
 - Gắn danh sách tài khoản đã ký vào `data.recipientIds` của `contract.activated` để Audit gửi thông báo khi hợp đồng có hiệu lực.
 - Bổ sung `data.recipientIds` cho `signing.step_ready` để Audit gửi thông báo cho người được phân công ở lượt ký vừa mở.

@@ -51,9 +51,14 @@ export class SigningController {
 
   @Get("contracts/:contractId/setup")
   @RequirePermission("signing:sign")
-  setup(@Param("contractId") contractId: string, @Req() req: Request) {
+  setup(
+    @Param("contractId") contractId: string,
+    @CurrentUser() actor: Actor,
+    @Req() req: Request,
+  ) {
     return this.signing.getSetup(
       contractId,
+      actor,
       req.headers.authorization?.replace(/^Bearer\s+/i, ""),
     );
   }
