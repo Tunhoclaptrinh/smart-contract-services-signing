@@ -87,7 +87,7 @@ Sửa và gửi lại yêu cầu PDF chính có SHA-256 khác với bản đang 
 
 | Phát | Nhận |
 | --- | --- |
-| `contract.activated` (kèm `ContractPackageV1`) | `verification.requested` |
+| `contract.activated` kèm `ContractPackageV1` và `data.recipientIds` gồm các tài khoản đã ký trong phiên hoàn tất, khử trùng theo ID | `verification.requested` |
 | `signing.step_ready` cho lượt đầu của phiên mới và khi mở lượt tiếp theo, với `data.recipientIds` chứa ID tài khoản được phân công ở lượt đó | |
 | `evidence.verified`, `evidence.rejected` | |
 
