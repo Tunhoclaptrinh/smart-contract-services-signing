@@ -16,6 +16,11 @@ import { SigningController } from "./signing.controller";
 import { SigningService } from "./signing.service";
 import { VerificationsController } from "./verifications.controller";
 import { VerificationsService } from "./verifications.service";
+import {
+  AuditAttestationsController,
+  AuditSigningGuard,
+} from "./audit-attestations.controller";
+import { AuditAttestationsService } from "./audit-attestations.service";
 
 @Module({
   controllers: [
@@ -25,6 +30,7 @@ import { VerificationsService } from "./verifications.service";
     DocumentsController,
     SigningController,
     VerificationsController,
+    AuditAttestationsController,
   ],
   providers: [
     Repository,
@@ -32,6 +38,8 @@ import { VerificationsService } from "./verifications.service";
     DocumentsService,
     SigningService,
     VerificationsService,
+    AuditAttestationsService,
+    AuditSigningGuard,
     // Order matters: the token sets req.user, then roles and permissions are checked.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },

@@ -2,6 +2,7 @@
 
 ## Chưa phát hành
 
+- Thêm API nội bộ cho Audit ký mã băm neo bằng Ed25519 và tra khóa công khai cũ theo `keyId` sau khi xoay khóa.
 - Bắt buộc xác nhận thiết bị cho ba phương thức ký số. USB Token dùng PIN demo, SmartCA duyệt yêu cầu và MySign dùng OTP qua hộp tin nhắn mô phỏng.
 
 ## Chưa phát hành — bỏ dữ liệu thay thế trong gói ký

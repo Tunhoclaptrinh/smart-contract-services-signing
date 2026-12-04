@@ -1,0 +1,23 @@
+{
+  "request": {
+    "digestSha256": "6e79522f5fecf0a27083b8e3bf15ccd7bf4a5256a0528d36bcb8d5c47e6c65e4"
+  },
+  "response": {
+    "success": true,
+    "data": {
+      "signature": "tYvFNMo+Oy9ZMduyk6KQFlDnAqW6dWD7YGK+QjMkjDN7kn/XXUwy/4SqIFuVXlxKGaAUrFBfIhsG6TMa8VZBCQ==",
+      "algorithm": "Ed25519",
+      "keyId": "a2a41521f886274f190d686ce3da6345c41ce3e6cc0a57a226e1277af472ce22"
+    },
+    "requestId": "ef9f7189-f999-49a3-a866-833bf32fedcd"
+  },
+  "keyResponse": {
+    "success": true,
+    "data": {
+      "keyId": "a2a41521f886274f190d686ce3da6345c41ce3e6cc0a57a226e1277af472ce22",
+      "algorithm": "Ed25519",
+      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAfHi3c7GpjTFNraIcTZSZOIU9CRF/tDthz90qZm/uoZw=\n-----END PUBLIC KEY-----\n"
+    },
+    "requestId": "f2f3b92e-4188-4575-9be1-aaf9da6f543b"
+  }
+}
