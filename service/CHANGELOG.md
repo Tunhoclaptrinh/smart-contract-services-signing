@@ -1,5 +1,9 @@
 # Changelog — signing
 
+## Chưa phát hành
+
+- Bắt buộc xác nhận thiết bị cho ba phương thức ký số. USB Token dùng PIN demo, SmartCA duyệt yêu cầu và MySign dùng OTP qua hộp tin nhắn mô phỏng.
+
 ## Chưa phát hành — bỏ dữ liệu thay thế trong gói ký
 
 - Bỏ normalizeSnapshot, tên bên dùng ID và ruleSet mặc định; lấy nguyên dữ liệu gói từ contract#17.

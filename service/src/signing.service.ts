@@ -10,8 +10,14 @@ import {
   OnModuleDestroy,
   OnModuleInit,
   ServiceUnavailableException,
+  UnprocessableEntityException,
 } from "@nestjs/common";
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
+import {
+  DEMO_TOKEN_PIN,
+  deviceConfirmationMode,
+  type DeviceConfirmationMode,
+} from "./device-confirmation";
 import {
   Repository,
   ServiceClient,
@@ -92,6 +98,27 @@ export interface SigningRequestRecord extends RecordEntity {
   actor: Actor;
   token?: string;
   deviceApproval?: boolean;
+  confirmationMode?: DeviceConfirmationMode;
+  localChallenge?: LocalDeviceChallenge;
+}
+
+interface LocalDeviceChallenge {
+  code?: string;
+  expiresAt: string;
+  attempts: number;
+  approved: boolean;
+  rejected?: boolean;
+}
+
+const DEVICE_CHALLENGE_DURATION_MS = 5 * 60_000;
+const DEVICE_CHALLENGE_MAX_ATTEMPTS = 5;
+
+function localChallengeStatus(challenge: LocalDeviceChallenge) {
+  if (challenge.approved) return "APPROVED";
+  if (challenge.rejected || challenge.attempts >= DEVICE_CHALLENGE_MAX_ATTEMPTS)
+    return "REJECTED";
+  if (Date.parse(challenge.expiresAt) <= Date.now()) return "EXPIRED";
+  return "PENDING";
 }
 
 function stepReadyEvent(sessionId: string, step: SigningStep, actor: Actor) {
@@ -1070,11 +1097,7 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
     if (!method || !VALID_METHODS.includes(method)) {
       throw new ValidationProblem(["INVALID_OPTION:method"]);
     }
-    if (
-      input.deviceApproval &&
-      (!process.env.SIGNER_URL ||
-        !["VNPT_SMARTCA", "VIETTEL_MYSIGN"].includes(method))
-    )
+    if (input.deviceApproval && method === "IMAGE")
       throw new ConflictException("DEVICE_APPROVAL_UNAVAILABLE");
 
     const session = await this.getSession(idOrContractId);
@@ -1120,12 +1143,28 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
         request.sessionId === session.id &&
         request.stepNo === stepNo &&
         request.status === "PENDING_PROVIDER",
-    );
-    if (pending)
-      return {
-        httpStatus: 202,
-        body: { status: "PENDING_PROVIDER", requestId: pending.id, stepNo },
-      };
+    ) as SigningRequestRecord | undefined;
+    if (pending) {
+      const status =
+        pending.localChallenge && localChallengeStatus(pending.localChallenge);
+      if (
+        !pending.deviceApproval ||
+        status === "EXPIRED" ||
+        status === "REJECTED"
+      ) {
+        await this.failSigningRequest(pending.id);
+      } else {
+        return {
+          httpStatus: 202,
+          body: {
+            status: "PENDING_PROVIDER",
+            requestId: pending.id,
+            transactionId: pending.transactionId,
+            stepNo,
+          },
+        };
+      }
+    }
 
     const previous = session.steps.find((s) => s.stepNo === stepNo - 1)?.proof;
     const payload = {
@@ -1149,6 +1188,7 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
       requestedAt: new Date().toISOString(),
     };
     const hash = sha256(canonical(payload));
+    const confirmationMode = deviceConfirmationMode(method);
 
     // If SIGNER_URL is configured and method is not IMAGE, call simulator with 3s timeout + breaker.
     if (process.env.SIGNER_URL && method !== "IMAGE") {
@@ -1162,33 +1202,14 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
               subscriberId: actor.id,
               hash,
               channel: method === "USB_TOKEN" ? "USB_TOKEN" : "MOBILE_APP",
-              requiresConfirmation: input.deviceApproval === true,
+              requiresConfirmation: true,
+              confirmationMode,
             },
             idempotencyKey: `${session.id}:${stepNo}:${hash}`,
           },
         );
-        if (tx.status === "SIGNED" && tx.result) {
-          const proof: LocalProof = {
-            provider: "REMOTE_CA",
-            payload,
-            publicKey: tx.result.publicKey,
-            keyFingerprint: tx.result.keyFingerprint,
-            signature: tx.result.signature,
-            transactionId: tx.id,
-          };
-          const updated = await this.completeStep(
-            session.id,
-            stepNo,
-            method,
-            proof,
-            actor,
-            token,
-          );
-          return {
-            httpStatus: 200,
-            body: { status: "SIGNED", session: updated },
-          };
-        }
+        if (tx.status !== "PENDING" || tx.hash !== hash)
+          throw new ConflictException("INVALID_SIGNATURE_PROOF");
         // Async PENDING from simulator -> queue for reconciliation
         const request = await this.savePendingRequest({
           sessionId: session.id,
@@ -1202,14 +1223,15 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
           idempotencyKey,
           actor,
           token,
-          deviceApproval: input.deviceApproval,
+          deviceApproval: true,
+          confirmationMode,
         });
         return {
           httpStatus: 202,
           body: {
             status: "PENDING_PROVIDER",
             requestId: request.id,
-            transactionId: tx.id,
+            transactionId: request.transactionId,
             stepNo,
           },
         };
@@ -1230,14 +1252,15 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
             idempotencyKey,
             actor,
             token,
-            deviceApproval: input.deviceApproval,
+            deviceApproval: true,
+            confirmationMode,
           });
           return {
             httpStatus: 202,
             body: {
               status: "PENDING_PROVIDER",
               requestId: request.id,
-              transactionId: null,
+              transactionId: request.transactionId,
               stepNo,
             },
           };
@@ -1246,7 +1269,39 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    // Local Ed25519 signing (when SIGNER_URL is unset or method === "IMAGE")
+    if (method !== "IMAGE") {
+      const request = await this.savePendingRequest({
+        sessionId: session.id,
+        contractId: session.contractId,
+        stepNo,
+        signerUserId: actor.id,
+        method,
+        hash,
+        payload,
+        transactionId: null,
+        idempotencyKey,
+        actor,
+        token,
+        deviceApproval: true,
+        confirmationMode,
+        localChallenge: {
+          ...(confirmationMode === "MESSAGE_OTP"
+            ? { code: String(randomInt(1000, 10_000)) }
+            : {}),
+          expiresAt: new Date(
+            Date.now() + DEVICE_CHALLENGE_DURATION_MS,
+          ).toISOString(),
+          attempts: 0,
+          approved: false,
+        },
+      });
+      return {
+        httpStatus: 202,
+        body: { status: "PENDING_PROVIDER", requestId: request.id, stepNo },
+      };
+    }
+
+    // The image-signature option does not use device confirmation.
     const proof = createLocalProof(`signer:${actor.id}`, payload);
     const updated = await this.completeStep(
       session.id,
@@ -1272,6 +1327,8 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
     actor: Actor;
     token?: string;
     deviceApproval?: boolean;
+    confirmationMode?: DeviceConfirmationMode;
+    localChallenge?: LocalDeviceChallenge;
   }): Promise<SigningRequestRecord> {
     const now = new Date().toISOString();
     const record: SigningRequestRecord = {
@@ -1282,7 +1339,7 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
       createdAt: now,
       updatedAt: now,
     };
-    await this.repo.transact(["signing", "signing-requests"], (tables) => {
+    return this.repo.transact(["signing", "signing-requests"], (tables) => {
       const session = tables.signing.find(
         (item) => item.id === input.sessionId,
       ) as SigningSessionRecord | undefined;
@@ -1296,39 +1353,80 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
           (input.payload.attemptRevision ?? 0)
       )
         throw new ConflictException("SIGNING_ATTEMPT_CLOSED");
+      const pending = tables["signing-requests"].find(
+        (row) =>
+          row.sessionId === input.sessionId &&
+          row.stepNo === input.stepNo &&
+          row.status === "PENDING_PROVIDER",
+      ) as SigningRequestRecord | undefined;
+      if (pending) return pending;
       tables["signing-requests"].push(record);
+      return record;
     });
-    return record;
   }
 
-  private async getDeviceRequest(id: string, step: number, actor: Actor) {
+  private async getDeviceRequest(
+    id: string,
+    step: number,
+    actor: Actor,
+    includeFailed = false,
+  ) {
     const session = await this.getSession(id, actor);
-    if (
-      session.steps.find((entry) => entry.stepNo === step)?.signerUserId !==
-      actor.id
-    )
+    const signingStep = session.steps.find((entry) => entry.stepNo === step);
+    if (signingStep?.signerUserId !== actor.id)
       throw new ForbiddenException("NOT_ASSIGNED_SIGNER");
-    if (session.status !== "IN_PROGRESS")
+    if (session.status !== "IN_PROGRESS" || signingStep.status !== "CURRENT")
       throw new NotFoundException("DEVICE_CHALLENGE_NOT_FOUND");
-    const request = (await this.repo.list("signing-requests")).find(
+    const requests = (await this.repo.list(
+      "signing-requests",
+    )) as SigningRequestRecord[];
+    const candidates = requests.filter(
       (entry) =>
         entry.sessionId === session.id &&
         entry.stepNo === step &&
-        entry.deviceApproval &&
-        entry.status === "PENDING_PROVIDER",
-    ) as SigningRequestRecord | undefined;
-    if (!request) throw new NotFoundException("DEVICE_CHALLENGE_NOT_FOUND");
+        (entry.payload.attemptRevision ?? 0) ===
+          (signingStep.lastRejection?.revision ?? 0),
+    );
+    const request =
+      candidates.find((entry) => entry.status === "PENDING_PROVIDER") ??
+      (includeFailed
+        ? candidates.filter((entry) => entry.status === "FAILED").at(-1)
+        : undefined);
+    if (!request?.deviceApproval)
+      throw new NotFoundException("DEVICE_CHALLENGE_NOT_FOUND");
     return request;
   }
 
   async deviceChallenge(id: string, step: number, actor: Actor) {
-    const request = await this.getDeviceRequest(id, step, actor);
-    if (!request.transactionId) return { status: "PENDING_PROVIDER" };
+    const request = await this.getDeviceRequest(id, step, actor, true);
+    const metadata = {
+      method: request.method,
+      confirmationMode: request.confirmationMode,
+      transactionId: request.transactionId ?? request.id,
+      hash: request.hash,
+    };
+    if (request.localChallenge) {
+      const challenge = request.localChallenge;
+      const status =
+        request.status === "FAILED" && challenge.approved
+          ? "REJECTED"
+          : localChallengeStatus(challenge);
+      return {
+        ...metadata,
+        status,
+        code: status === "PENDING" ? challenge.code : undefined,
+        expiresAt: challenge.expiresAt,
+      };
+    }
+    if (request.status === "FAILED") return { ...metadata, status: "REJECTED" };
+    if (!request.transactionId)
+      return { ...metadata, status: "PENDING_PROVIDER" };
     const tx = await this.signerClient.get<SimulatorTransaction>(
       `/signatures/${encodeURIComponent(request.transactionId)}`,
     );
     return {
-      status: tx.status,
+      ...metadata,
+      status: tx.status === "SIGNED" ? "APPROVED" : tx.status,
       code: tx.status === "PENDING" ? tx.confirmationCode : undefined,
       expiresAt: tx.expiresAt,
     };
@@ -1337,17 +1435,69 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
   async approveDevice(
     id: string,
     step: number,
-    code: string,
+    input: {
+      code?: string;
+      transactionId?: string;
+      decision?: "APPROVE" | "REJECT";
+    },
     actor: Actor,
     token?: string,
   ) {
     const request = await this.getDeviceRequest(id, step, actor);
+    if (
+      ((request.confirmationMode || input.transactionId) &&
+        input.transactionId !== (request.transactionId ?? request.id)) ||
+      (request.confirmationMode === "APP_APPROVAL" && !input.decision)
+    ) {
+      throw new ConflictException("DEVICE_CHALLENGE_EXPIRED");
+    }
+    const reject = input.decision === "REJECT";
+    if (request.localChallenge) {
+      const error = await this.repo.mutate("signing-requests", (items) => {
+        const pending = items.find(
+          (row) => row.id === request.id && row.status === "PENDING_PROVIDER",
+        ) as SigningRequestRecord | undefined;
+        const challenge = pending?.localChallenge;
+        if (!pending || !challenge) return "DEVICE_CHALLENGE_EXPIRED";
+        const status = localChallengeStatus(challenge);
+        if (status === "EXPIRED" || status === "REJECTED")
+          return "DEVICE_CHALLENGE_EXPIRED";
+        if (reject) {
+          if (status !== "PENDING") return "DEVICE_CHALLENGE_EXPIRED";
+          challenge.rejected = true;
+          return null;
+        }
+        const expectedCode =
+          request.confirmationMode === "TOKEN_PIN"
+            ? DEMO_TOKEN_PIN
+            : challenge.code;
+        if (
+          request.confirmationMode !== "APP_APPROVAL" &&
+          (!input.code || input.code !== expectedCode)
+        ) {
+          if (status === "PENDING") challenge.attempts++;
+          return "DEVICE_CODE_INVALID";
+        }
+        challenge.approved = true;
+        if (token) pending.token = token;
+        return null;
+      });
+      if (error === "DEVICE_CODE_INVALID")
+        throw new UnprocessableEntityException(error);
+      if (error) throw new ConflictException(error);
+      if (reject) await this.failSigningRequest(request.id);
+      return { status: reject ? "REJECTED" : "APPROVED" };
+    }
     if (!request.transactionId)
       throw new ConflictException("DEVICE_CHALLENGE_PENDING");
     await this.signerClient.post(
       `/signatures/${encodeURIComponent(request.transactionId)}/approve`,
-      { body: { code } },
+      { body: { code: input.code, decision: input.decision } },
     );
+    if (reject) {
+      await this.failSigningRequest(request.id);
+      return { status: "REJECTED" };
+    }
     await this.repo.mutate("signing-requests", (items) => {
       const pending = items.find(
         (entry) =>
@@ -1385,14 +1535,36 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
     for (const row of compensations) {
       await this.retryCompensation(row).catch(() => undefined);
     }
-    if (!process.env.SIGNER_URL) return 0;
+    const hasRemoteProvider = Boolean(process.env.SIGNER_URL);
     const pending = (
       (await this.repo.list("signing-requests")) as SigningRequestRecord[]
-    ).filter((r) => r.status === "PENDING_PROVIDER");
+    ).filter(
+      (r) =>
+        r.status === "PENDING_PROVIDER" &&
+        (r.localChallenge || hasRemoteProvider),
+    );
     let completed = 0;
 
     for (const req of pending) {
       try {
+        if (!req.deviceApproval) {
+          await this.failSigningRequest(req.id);
+          continue;
+        }
+        if (req.localChallenge) {
+          const status = localChallengeStatus(req.localChallenge);
+          if (status === "APPROVED") {
+            const proof = createLocalProof(
+              `signer:${req.signerUserId}`,
+              req.payload,
+            );
+            await this.completeSigningRequest(req, proof);
+            completed++;
+          } else if (status !== "PENDING") {
+            await this.failSigningRequest(req.id);
+          }
+          continue;
+        }
         let tx: SimulatorTransaction;
         const knownTx = req.transactionId
           ? await this.signerClient
@@ -1414,7 +1586,8 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
               body: {
                 subscriberId: req.signerUserId,
                 hash: req.hash,
-                requiresConfirmation: req.deviceApproval === true,
+                requiresConfirmation: true,
+                confirmationMode: req.confirmationMode,
                 channel:
                   req.method === "USB_TOKEN" ? "USB_TOKEN" : "MOBILE_APP",
               },
@@ -1441,28 +1614,14 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
             signature: tx.result.signature,
             transactionId: tx.id,
           };
-          await this.completeStep(
-            req.sessionId,
-            req.stepNo,
-            req.method,
-            proof,
-            req.actor,
-            req.token,
-          );
-          await this.repo.mutate("signing-requests", (items) => {
-            const row = items.find((x) => x.id === req.id);
-            if (row) {
-              row.status = "COMPLETED";
-              delete row.token;
-              row.updatedAt = new Date().toISOString();
-            }
-          });
+          await this.completeSigningRequest(req, proof);
           completed++;
         }
       } catch (error) {
         if (
-          error instanceof ConflictException &&
-          error.message === "INVALID_SIGNATURE_PROOF"
+          ["INVALID_SIGNATURE_PROOF", "DOCUMENT_CHANGED"].some((code) =>
+            hasErrorCode(error, code),
+          )
         ) {
           await this.failSigningRequest(req.id);
         }
@@ -1470,6 +1629,29 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
       }
     }
     return completed;
+  }
+
+  private async completeSigningRequest(
+    req: SigningRequestRecord,
+    proof: LocalProof,
+  ) {
+    await this.completeStep(
+      req.sessionId,
+      req.stepNo,
+      req.method,
+      proof,
+      req.actor,
+      req.token,
+    );
+    await this.repo.mutate("signing-requests", (items) => {
+      const row = items.find(
+        (item) => item.id === req.id && item.status === "PENDING_PROVIDER",
+      );
+      if (!row) return;
+      row.status = "COMPLETED";
+      delete row.token;
+      row.updatedAt = new Date().toISOString();
+    });
   }
 
   private async failSigningRequest(id: string) {

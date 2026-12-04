@@ -9,6 +9,10 @@ import {
 } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
+  DEMO_TOKEN_PIN,
+  type DeviceConfirmationMode,
+} from "../device-confirmation";
+import {
   createServer,
   type IncomingMessage,
   type ServerResponse,
@@ -44,7 +48,8 @@ interface SimTransaction {
   subscriberId: string;
   hash: string;
   channel: string;
-  confirmationCode: string;
+  confirmationMode?: DeviceConfirmationMode;
+  confirmationCode?: string;
   requiresConfirmation: boolean;
   attempts: number;
   createdAt: string;
@@ -147,6 +152,15 @@ const server = createServer(async (req, res) => {
       });
     }
     const now = Date.now();
+    const confirmationMode = body.confirmationMode;
+    if (
+      confirmationMode !== undefined &&
+      confirmationMode !== "TOKEN_PIN" &&
+      confirmationMode !== "APP_APPROVAL" &&
+      confirmationMode !== "MESSAGE_OTP"
+    ) {
+      return send(res, 400, { code: "INVALID_CONFIRMATION_MODE" });
+    }
     const tx: SimTransaction = {
       id: randomUUID(),
       idempotencyKey,
@@ -154,8 +168,13 @@ const server = createServer(async (req, res) => {
       subscriberId: String(body.subscriberId ?? "unknown"),
       hash: String(body.hash ?? ""),
       channel: String(body.channel ?? "MOBILE_APP"),
-      confirmationCode: String(randomInt(1000, 10000)),
-      requiresConfirmation: body.requiresConfirmation === true,
+      confirmationMode,
+      confirmationCode:
+        !confirmationMode || confirmationMode === "MESSAGE_OTP"
+          ? String(randomInt(1000, 10000))
+          : undefined,
+      requiresConfirmation:
+        Boolean(confirmationMode) || body.requiresConfirmation === true,
       attempts: 0,
       createdAt: new Date(now).toISOString(),
       expiresAt: new Date(now + 5 * 60 * 1000).toISOString(),
@@ -189,10 +208,26 @@ const server = createServer(async (req, res) => {
     if (req.method === "GET" && !match[2])
       return send(res, 200, { success: true, data: tx });
     if (req.method === "POST" && match[2] && tx.requiresConfirmation) {
-      const { code } = await readJson(req).catch(() => ({ code: null }));
+      const body = await readJson(req).catch(
+        () => ({}) as Record<string, unknown>,
+      );
       if (tx.status === "REJECTED")
         return send(res, 409, { code: "DEVICE_CHALLENGE_EXPIRED" });
-      if (code !== tx.confirmationCode) {
+      if (body.decision === "REJECT") {
+        if (tx.status !== "PENDING")
+          return send(res, 409, { code: "DEVICE_CHALLENGE_EXPIRED" });
+        tx.status = "REJECTED";
+        return send(res, 200, { success: true, data: { status: tx.status } });
+      }
+      const expectedCode =
+        tx.confirmationMode === "TOKEN_PIN"
+          ? DEMO_TOKEN_PIN
+          : tx.confirmationCode;
+      const approved =
+        tx.confirmationMode === "APP_APPROVAL"
+          ? body.decision === "APPROVE"
+          : Boolean(expectedCode) && body.code === expectedCode;
+      if (!approved) {
         tx.attempts += 1;
         if (tx.attempts >= 5 && tx.status === "PENDING") tx.status = "REJECTED";
         return send(res, 422, { code: "DEVICE_CODE_INVALID" });

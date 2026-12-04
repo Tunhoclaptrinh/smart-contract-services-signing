@@ -60,7 +60,9 @@ export class SignStepDto {
 }
 
 export class ApproveSigningDeviceDto {
-  @Matches(/^\d{4}$/) code!: string;
+  @IsOptional() @Matches(/^\d{4}$/) code?: string;
+  @IsOptional() @IsString() @IsNotEmpty() transactionId?: string;
+  @IsOptional() @IsIn(["APPROVE", "REJECT"]) decision?: "APPROVE" | "REJECT";
 }
 
 export class RejectSigningStepDto {
