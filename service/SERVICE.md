@@ -30,6 +30,8 @@ commit** với mã theo luật ở mục 4 của `CLAUDE.md` (CI `pnpm check:doc
 | `device-confirmation.ts` | Quy ước xác nhận cho ba thiết bị ký mô phỏng |
 | `verifications.controller.ts` | `POST /verifications` (202), `GET /verifications/:id`, `GET /public/verify` (`@Public()`) |
 | `verifications.service.ts` | Xác minh bất đồng bộ (chứng thư, thu hồi, dấu thời gian, hoá đơn mô phỏng), lưu bằng chứng (BR-A12), phát `evidence.verified` / `evidence.rejected` |
+| `audit-attestations.controller.ts` | Xác thực nội bộ Audit bằng `x-audit-key` và kiểm đầu vào |
+| `audit-attestations.service.ts` | Ký mã băm neo bằng Ed25519, lưu và tra lại khóa công khai theo ID |
 | `simulator/main.ts` | Tiến trình nhà cung cấp ký mô phỏng độc lập (cổng 3200), hỗ trợ `SIMULATOR_DELAY_MS` và `SIMULATOR_FAIL_RATE` |
 
 ## Sơ đồ luồng
@@ -73,6 +75,8 @@ commit** với mã theo luật ở mục 4 của `CLAUDE.md` (CI `pnpm check:doc
 | `POST /verifications` | `signing:verify` và có quyền đọc văn bản hoặc phiên | 404 nếu văn bản hoặc phiên chưa tồn tại, 422 `NOTHING_TO_VERIFY` |
 | `GET /verifications/{id}` | `signing:verify` và cùng tổ chức yêu cầu xác minh | 404 `VERIFICATION_NOT_FOUND` |
 | `GET /public/verify?hash=` | `@Public()` | 400 `INVALID_HASH`. Hash khớp nhiều bản đã niêm phong, toàn vẹn và có proof tin cậy trả `VALID` kèm `multipleMatches: true` |
+| `POST /internal/audit/attestations` | `x-audit-key` qua mạng nội bộ | Ký `digestSha256`, trả `signature`, `algorithm`, `keyId`. 400 mã băm sai, 401 khóa gọi sai, 503 thiếu cấu hình hoặc khóa ký |
+| `GET /internal/audit/attestations/keys/{keyId}` | `x-audit-key` qua mạng nội bộ | Trả khóa công khai đã lưu theo `keyId`, kể cả sau khi xoay khóa. 404 nếu khóa chưa từng được lưu |
 
 ## Sự kiện
 
@@ -96,6 +100,11 @@ Sửa và gửi lại yêu cầu PDF chính có SHA-256 khác với bản đang 
 - Job xác minh còn `VERIFYING` được tiếp tục sau restart. Cấp phát sự kiện được chặn nếu job đã hoàn tất.
 
 ### Cấu hình tích hợp và dữ liệu mô phỏng
+
+- Audit gọi trực tiếp hai route dưới `SIGNING_URL/api/v1/internal/audit/attestations`. TV1 cấu hình cùng giá trị `AUDIT_SIGNING_KEY` cho Audit và Signing. Signing đọc header `x-audit-key`. Hai route dùng mạng nội bộ và nằm ngoài Gateway công khai.
+- Audit chuẩn hóa `{ id, createdAt, heads }`, chuyển `createdAt` sang UTC, sắp `heads` theo `source` rồi tính SHA-256 của JSON UTF-8 từ hàm `canonical` của chassis. Signing nhận `digestSha256` và ký 32 byte giải mã từ hex. Khi kiểm lại, Audit tính lại mã băm của neo, tra khóa theo `keyId` và kiểm chữ ký Base64 bằng Ed25519.
+- `AUDIT_ATTESTATION_PRIVATE_KEY_FILE` trỏ đến tệp PEM Ed25519 riêng cho ký neo do người vận hành cấp. Signing lấy `keyId` bằng SHA-256 của khóa công khai SPKI DER và lưu PEM công khai trước khi trả chữ ký. Giữ `AUDIT_ATTESTATION_PUBLIC_KEY_DIR` trên volume bền và dùng chung nếu chạy nhiều bản Signing. Nếu không cấu hình thư mục này, dùng `audit-attestation-keys` dưới `TRUST_DIR`, `DATA_DIR` hoặc `.data` theo thứ tự. Khi xoay khóa, thay tệp khóa ký đang cấu hình và giữ lại các PEM đã lưu. Mẫu trao đổi có chữ ký kiểm được nằm trong [audit-attestation.example.json](test/fixtures/audit-attestation.example.json).
+- Mẫu dùng khóa thử nghiệm riêng và chứa khóa công khai để chạy kiểm thử độc lập. Khóa của môi trường triển khai lấy qua route tra khóa nội bộ.
 
 - Khi đặt `SIGNER_URL`, cần đặt `SIGNER_KEY_FINGERPRINT` bằng SHA-256 dạng hex chữ thường của khóa công khai SPKI PEM đã xác nhận. Cấu hình simulator với `SIMULATOR_PRIVATE_KEY_FILE` trỏ tới khóa Ed25519 được tạo riêng để khóa không đổi sau restart. Khóa riêng được cấp cho simulator qua tệp. Giữ kho `TRUST_DIR` qua restart để kiểm lại chữ ký cục bộ đã lưu.
 - `CONTRACT_URL` trỏ đến TV2. `signing` đọc hợp đồng qua `GET /contracts/{id}` (lấy `title`, `state`, `version`, `organizationId`, `supplierId`, `signers`/`members`) và `GET /contracts/{id}/package` (lấy `ContractPackage` terms khi ở `AGREED`/`SIGNING`/`ACTIVE`). Chuyển trạng thái gọi `POST /contracts/{id}/transitions` với body đúng `{ action: "LOCK" | "UNLOCK" | "ACTIVATE", version }` và header `Idempotency-Key`; nếu gặp `409 VERSION_CONFLICT`, `signing` đọc lại `version` và thử lại tối đa 1 lần.
