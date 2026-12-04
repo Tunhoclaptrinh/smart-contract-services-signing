@@ -722,6 +722,7 @@ test("BR-A09, BR-A10, Idempotency-Key, S2 activation, verifications, and public 
     sessionId: session.id,
     step: 1,
     signerId: "u-buyer",
+    recipientIds: ["u-buyer"],
   });
   const metadata = await signingRequest(`/documents/${doc.id}`, buyerTok);
   assert.equal(metadata.status, 200);
@@ -864,6 +865,18 @@ test("BR-A09, BR-A10, Idempotency-Key, S2 activation, verifications, and public 
   );
   assert.equal(rSign1.status, 202);
   await approveAndWait(`/signing-sessions/${session.id}/steps/1`, buyerTok);
+  const nextTurn = JSON.parse(
+    readFileSync(join(dataDir, "records.json"), "utf8"),
+  ).outbox.find(
+    ({ event }) =>
+      event.type === "signing.step_ready" &&
+      event.data.sessionId === session.id &&
+      event.data.step === 2,
+  )?.event;
+  assert.ok(nextTurn);
+  assert.equal(nextTurn.version, 1);
+  assert.equal(nextTurn.data.signerId, "u-supplier");
+  assert.deepEqual(nextTurn.data.recipientIds, ["u-supplier"]);
 
   // 4. Replay same Idempotency-Key -> replayed 202
   const rReplay = await fetch(
