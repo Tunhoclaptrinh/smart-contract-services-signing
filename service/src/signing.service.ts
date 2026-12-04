@@ -129,7 +129,12 @@ function stepReadyEvent(sessionId: string, step: SigningStep, actor: Actor) {
     organizationId: step.organizationId,
     actor,
     subject: { resource: "signing", id: sessionId },
-    data: { sessionId, step: step.stepNo, signerId: step.signerUserId },
+    data: {
+      sessionId,
+      step: step.stepNo,
+      signerId: step.signerUserId,
+      recipientIds: [step.signerUserId],
+    },
   });
 }
 
