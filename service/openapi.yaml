@@ -19,7 +19,105 @@ tags:
   - name: signing-sessions
   - name: verifications
   - name: public
+  - name: audit-attestations
 paths:
+  /internal/audit/attestations:
+    post:
+      tags: [audit-attestations]
+      summary: Attest one Audit anchor batch digest
+      description: >-
+        Call Signing directly on the internal network. Signs the 32 bytes
+        decoded from digestSha256 with Ed25519.
+      security:
+        - auditSigningKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [digestSha256]
+              properties:
+                digestSha256:
+                  $ref: "#/components/schemas/AuditAttestationDigest"
+            example:
+              digestSha256: "6e79522f5fecf0a27083b8e3bf15ccd7bf4a5256a0528d36bcb8d5c47e6c65e4"
+      responses:
+        "200":
+          description: Base64 signature and the verification key reference
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: { const: true }
+                  requestId: { type: string }
+                  data:
+                    type: object
+                    required: [signature, algorithm, keyId]
+                    properties:
+                      signature: { type: string, contentEncoding: base64 }
+                      algorithm: { const: Ed25519 }
+                      keyId:
+                        $ref: "#/components/schemas/AuditAttestationDigest"
+        "400":
+          $ref: "#/components/responses/Problem"
+          description: Digest is not exactly 64 lowercase hexadecimal characters
+        "401":
+          $ref: "#/components/responses/Problem"
+          description: AUDIT_SIGNING_KEY_INVALID
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: AUDIT_ATTESTATION_NOT_CONFIGURED or AUDIT_ATTESTATION_KEY_UNAVAILABLE
+  /internal/audit/attestations/keys/{keyId}:
+    get:
+      tags: [audit-attestations]
+      summary: Read an attestation verification key by ID
+      description: >-
+        Returns the verification key archived before issuing a signature,
+        including keys retired from signing after rotation.
+      security:
+        - auditSigningKey: []
+      parameters:
+        - name: keyId
+          in: path
+          required: true
+          description: SHA-256 of the Ed25519 public key encoded as SPKI DER
+          schema:
+            $ref: "#/components/schemas/AuditAttestationDigest"
+      responses:
+        "200":
+          description: Ed25519 public verification key in SPKI PEM
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: { const: true }
+                  requestId: { type: string }
+                  data:
+                    type: object
+                    required: [keyId, algorithm, publicKeyPem]
+                    properties:
+                      keyId:
+                        $ref: "#/components/schemas/AuditAttestationDigest"
+                      algorithm: { const: Ed25519 }
+                      publicKeyPem: { type: string }
+        "400":
+          $ref: "#/components/responses/Problem"
+          description: Malformed key ID
+        "401":
+          $ref: "#/components/responses/Problem"
+          description: AUDIT_SIGNING_KEY_INVALID
+        "404":
+          $ref: "#/components/responses/Problem"
+          description: AUDIT_ATTESTATION_KEY_NOT_FOUND
+        "503":
+          $ref: "#/components/responses/Problem"
+          description: AUDIT_ATTESTATION_NOT_CONFIGURED or AUDIT_ATTESTATION_KEY_UNAVAILABLE
   /documents:
     post:
       tags: [documents]
@@ -477,7 +575,16 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+    auditSigningKey:
+      type: apiKey
+      in: header
+      name: x-audit-key
   schemas:
+    AuditAttestationDigest:
+      type: string
+      minLength: 64
+      maxLength: 64
+      pattern: "^[a-f0-9]{64}$"
     CreateSigningSession:
       type: object
       additionalProperties: false
