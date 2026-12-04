@@ -3,6 +3,7 @@
 ## Chưa phát hành
 
 - Lưu tên hiển thị của người ký từ danh bạ Identity khi lập phiên, để nhà cung cấp xem tên mà không cần quyền tra danh bạ.
+- Gắn danh sách tài khoản đã ký vào `data.recipientIds` của `contract.activated` để Audit gửi thông báo khi hợp đồng có hiệu lực.
 - Bổ sung `data.recipientIds` cho `signing.step_ready` để Audit gửi thông báo cho người được phân công ở lượt ký vừa mở.
 - Bắt buộc xác nhận thiết bị cho ba phương thức ký số. USB Token dùng PIN demo, SmartCA duyệt yêu cầu và MySign dùng OTP qua hộp tin nhắn mô phỏng.
 

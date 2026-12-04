@@ -25,6 +25,7 @@ import {
   can,
   enqueue,
   newEvent,
+  notifyData,
   type Actor,
   type ContractPackageV1,
   type RecordEntity,
@@ -1870,7 +1871,10 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
             organizationId: session.organizationId,
             actor: activation.actor,
             subject: { resource: "contracts", id: session.contractId },
-            data: { package: pkg },
+            data: notifyData(
+              session.steps.map((step) => step.signerUserId),
+              { package: pkg },
+            ),
           }),
         );
         tables["signing-activations"].splice(index, 1);
