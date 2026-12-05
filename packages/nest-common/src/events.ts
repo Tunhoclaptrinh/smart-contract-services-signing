@@ -122,9 +122,11 @@ export interface ContractPackageV1 {
     end: string;
     approvalPolicy: string;
     legalProfile?: string;
+    /** `auto_release_allowed`: see {@link withEvaluationTerms}. */
+    autoReleaseAllowed?: boolean;
   };
   parties: { buyer: PackageParty; supplier: PackageParty };
-  milestones: {
+  milestones: ({
     sequence: number;
     type: string;
     due: string;
@@ -136,7 +138,7 @@ export interface ContractPackageV1 {
     penaltyRatePct?: string;
     maxPenaltyPct?: string;
     latePenalty?: boolean;
-  }[];
+  } & Partial<MilestoneEvaluationTerms>)[];
   members: {
     userId: string;
     side: "BUYER" | "SUPPLIER";
@@ -153,6 +155,76 @@ export interface ContractPackageV1 {
   }[];
   ruleSet: { id: string; version: string; sha256?: string };
 }
+/**
+ * The evaluation terms of one milestone, as the columns of the data pack's `milestones.csv`
+ * (`rule_scope` is its `release_rule_code`). Execution sends them to Decision as signed facts.
+ */
+export interface MilestoneEvaluationTerms {
+  ruleScope: string;
+  /** Tokens `EVENT:<type>`, `APPROVAL_QUORUM:<n>`, `NO_OPEN_DISPUTE` joined by " AND ". */
+  requiredCondition: string;
+  conditionLogic: "ALL";
+  invoiceRequired: boolean;
+  approvalRequired: boolean;
+  approvalQuorum: number;
+  holdOnOpenDispute: boolean;
+}
+
+/** The approval policy that releases a payment without a person approving it. */
+export const AUTO_RELEASE_POLICY = "AUTO_IF_ALL_CONDITIONS";
+
+/**
+ * Adds the evaluation terms to package terms before they are frozen and signed, with the rules
+ * CodeCash used for contracts drafted in the app (`apps/api/src/domain/factory.ts`, `drafts.ts`):
+ * the rule scope is `<rule set>:<milestone type>`, every required event is a condition, the
+ * quorum is the number of approval roles, an INVOICE event makes the invoice required, an open
+ * dispute always holds the payment, and only the automatic policy allows release without approval.
+ * Values already present are kept, so terms read from the data pack are never recomputed.
+ */
+export function withEvaluationTerms<
+  T extends {
+    contract: { approvalPolicy: string; autoReleaseAllowed?: boolean };
+    milestones: {
+      type: string;
+      requiredEvents: string[];
+      approvalRoles: string[];
+    }[];
+    ruleSet: { id: string };
+  },
+>(
+  terms: T,
+): Omit<T, "contract" | "milestones"> & {
+  contract: T["contract"] & { autoReleaseAllowed: boolean };
+  milestones: (T["milestones"][number] & MilestoneEvaluationTerms)[];
+} {
+  return {
+    ...terms,
+    contract: {
+      ...terms.contract,
+      autoReleaseAllowed:
+        terms.contract.autoReleaseAllowed ??
+        terms.contract.approvalPolicy === AUTO_RELEASE_POLICY,
+    },
+    milestones: terms.milestones.map((milestone) => {
+      const quorum = milestone.approvalRoles.length;
+      const derived: MilestoneEvaluationTerms = {
+        ruleScope: `${terms.ruleSet.id}:${milestone.type}`,
+        requiredCondition: [
+          ...milestone.requiredEvents.map((type) => `EVENT:${type}`),
+          ...(quorum ? [`APPROVAL_QUORUM:${quorum}`] : []),
+          "NO_OPEN_DISPUTE",
+        ].join(" AND "),
+        conditionLogic: "ALL",
+        invoiceRequired: milestone.requiredEvents.includes("INVOICE"),
+        approvalRequired: quorum > 0,
+        approvalQuorum: quorum,
+        holdOnOpenDispute: true,
+      };
+      return { ...derived, ...milestone };
+    }),
+  };
+}
+
 export interface PackageParty {
   id: string;
   name: string;

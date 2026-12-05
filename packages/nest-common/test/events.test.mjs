@@ -9,6 +9,7 @@ import {
   isEventEnvelope,
   newEvent,
   notifyData,
+  withEvaluationTerms,
 } from "../dist/index.js";
 
 const contracts = fileURLToPath(new URL("../../contracts/", import.meta.url));
@@ -106,4 +107,62 @@ test("notifyData attaches unique recipientIds and hasRecipientIds validates them
     { recipientIds: [123] },
   ])
     assert.equal(hasRecipientIds(invalid), false);
+});
+
+test("withEvaluationTerms derives the data pack's evaluation columns and keeps given ones", () => {
+  const terms = {
+    contract: { id: "c1", approvalPolicy: "SINGLE_BUYER_APPROVAL" },
+    milestones: [
+      // As MS0002 of the data pack: DELIVERY;INVOICE, no approval.
+      {
+        sequence: 2,
+        type: "DELIVERY",
+        requiredEvents: ["DELIVERY", "INVOICE"],
+        approvalRoles: [],
+      },
+      {
+        sequence: 3,
+        type: "ACCEPTANCE",
+        requiredEvents: ["ACCEPTANCE"],
+        approvalRoles: ["CONTRACT_OWNER"],
+      },
+      {
+        sequence: 4,
+        type: "WARRANTY",
+        requiredEvents: [],
+        approvalRoles: [],
+        ruleScope: "R_X:KEEP",
+        holdOnOpenDispute: false,
+      },
+    ],
+    ruleSet: { id: "R_GOODS_STD" },
+  };
+  const out = withEvaluationTerms(terms);
+  assert.equal(out.contract.autoReleaseAllowed, false);
+  assert.equal(out.contract.id, "c1");
+  assert.deepEqual(out.milestones[0], {
+    ...terms.milestones[0],
+    ruleScope: "R_GOODS_STD:DELIVERY",
+    requiredCondition: "EVENT:DELIVERY AND EVENT:INVOICE AND NO_OPEN_DISPUTE",
+    conditionLogic: "ALL",
+    invoiceRequired: true,
+    approvalRequired: false,
+    approvalQuorum: 0,
+    holdOnOpenDispute: true,
+  });
+  assert.equal(
+    out.milestones[1].requiredCondition,
+    "EVENT:ACCEPTANCE AND APPROVAL_QUORUM:1 AND NO_OPEN_DISPUTE",
+  );
+  assert.equal(out.milestones[1].approvalRequired, true);
+  assert.equal(out.milestones[1].approvalQuorum, 1);
+  assert.equal(out.milestones[2].ruleScope, "R_X:KEEP");
+  assert.equal(out.milestones[2].holdOnOpenDispute, false);
+  assert.equal(out.milestones[2].requiredCondition, "NO_OPEN_DISPUTE");
+  assert.equal(terms.milestones[0].ruleScope, undefined, "input untouched");
+  const auto = withEvaluationTerms({
+    ...terms,
+    contract: { approvalPolicy: "AUTO_IF_ALL_CONDITIONS" },
+  });
+  assert.equal(auto.contract.autoReleaseAllowed, true);
 });
