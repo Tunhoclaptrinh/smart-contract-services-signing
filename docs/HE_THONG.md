@@ -83,6 +83,29 @@ Riêng identity kiểm thêm tài khoản còn hoạt động và `tokenVersion`
 `grants` và `recordScopes` (mỗi service chỉ sửa mục của resource mình sở hữu), được kiểm schema
 ngay khi khởi động và lọc trực tiếp ở tầng danh sách (`BaseService`).
 
+### 3.1. Khoá giữa các service
+
+Một service gọi service khác **khi không có người dùng** (job nền, token người dùng đã hết hạn)
+thì không dùng JWT. Mỗi cặp bên gọi → bên nhận có một khoá chung, bên gọi gửi trong header
+`x-<bên gọi>-key`, gọi thẳng địa chỉ nội bộ (`<TÊN>_URL`), không qua gateway. Gateway bỏ mọi header
+dạng `x-…-key` của request từ ngoài, nên khoá chỉ có tác dụng trong mạng nội bộ.
+
+| Biến | Bên gọi → bên nhận | Header | Route bên nhận, quyền được làm |
+| --- | --- | --- | --- |
+| `EXECUTION_DECISION_KEY` | execution → decision | `x-execution-key` | `POST /internal/execution/evaluations`: chấm và lưu như `POST /evaluations`, người thực hiện `service:execution`, tổ chức là bên mua trong dữ kiện |
+| `EXECUTION_PAYMENT_KEY` | payment → execution | `x-payment-key` | Giữ mốc (`PUT …/payment-reservations/{id}`) cần **cả** JWT người có `payments:transfer` **và** khoá; job đối soát chỉ dùng khoá cho `GET` reservation, `PUT …/confirmation`, `PUT …/cancellation` trên reservation đã có |
+| `SIGNING_CONTRACT_KEY` | signing → contract | `x-signing-key` | Chỉ hai chuyển trạng thái `SIGNING → ACTIVE` và `SIGNING → AGREED` (bù trừ S1), người thực hiện `service:signing` |
+| `AUDIT_SIGNING_KEY` | audit → signing | `x-audit-key` | `POST /internal/audit/attestations` ký một mã băm neo; `GET …/keys/{keyId}` đọc khoá công khai |
+
+Luật chung:
+
+- Bên nhận so khoá bằng phép so sánh không lộ thời gian (`timingSafeEqual` trên băm SHA-256 của
+  hai chuỗi), từ chối khoá ngắn hơn 32 ký tự, trả 503 khi chưa cấu hình khoá.
+- Route nhận khoá là `@Public()` cộng một guard riêng, đặt dưới `/internal/…` hoặc chỉ làm đúng việc
+  trong bảng; không cho khoá thay JWT ở route của người dùng.
+- Không lưu, không dùng lại JWT của người dùng cho job nền.
+- `compose.yaml` có giá trị dev mặc định cho từng khoá; môi trường thật đặt trong `.env`.
+
 ## 4. Luồng nghiệp vụ chính
 
 ```mermaid

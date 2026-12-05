@@ -190,6 +190,51 @@ const login = async (email) => {
   };
 };
 
+// The simulated USB token's PIN; signing shows it on its demo device.
+const DEMO_TOKEN_PIN = "1234";
+
+/**
+ * Signs one step as the signer would in the web: a digital method waits for the simulated device,
+ * so a PENDING_PROVIDER answer is approved through the step's challenge (PIN, app approval or OTP),
+ * then the step is polled until signing has reconciled it. A step signed at once is returned as is.
+ */
+async function signStep(stepNo, auth) {
+  const path = `/signing-sessions/${session.id}/steps/${stepNo}`;
+  const signed = await call(
+    "POST",
+    `${path}/sign`,
+    auth.token,
+    { method: "USB_TOKEN", documentSha256: session.documentSha256 },
+    { "idempotency-key": randomUUID() },
+  );
+  if (!signed.ok) failHttp(signed, ["signing", "contract"]);
+  if ((signed.json?.data ?? signed.json)?.status !== "PENDING_PROVIDER")
+    return signed;
+
+  const read = await call("GET", `${path}/challenge`, auth.token);
+  if (!read.ok) failHttp(read, ["signing"]);
+  const challenge = read.json?.data ?? read.json;
+  const approved = await call("POST", `${path}/challenge`, auth.token, {
+    transactionId: challenge.transactionId,
+    decision: "APPROVE",
+    ...(challenge.confirmationMode === "APP_APPROVAL"
+      ? {}
+      : { code: challenge.code ?? DEMO_TOKEN_PIN }),
+  });
+  if (!approved.ok) failHttp(approved, ["signing"]);
+
+  for (let i = 0; i < 20; i++) {
+    const current = await call("GET", `/signing-sessions/${session.id}`, auth.token);
+    if (!current.ok) failHttp(current, ["signing"]);
+    const step = (current.json?.data ?? current.json)?.steps?.find(
+      (row) => row.stepNo === stepNo,
+    );
+    if (step?.status === "SIGNED") return approved;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error(`Step ${stepNo} was not signed after device approval`);
+}
+
 // Track state across steps
 let ownerAuth;
 let controllerAuth;
@@ -418,23 +463,8 @@ if (s1.ok) {
   // 8. Sign step 1 (buyer) & step 2 (supplier) -> ACTIVE
   const s8 = s7.ok
     ? await runStep(8, "Two-party signing steps -> ACTIVE", "signing", async () => {
-        const sign1 = await call(
-          "POST",
-          `/signing-sessions/${session.id}/steps/1/sign`,
-          ownerAuth.token,
-          { method: "USB_TOKEN", documentSha256: session.documentSha256 },
-          { "idempotency-key": randomUUID() },
-        );
-        if (!sign1.ok) failHttp(sign1, ["signing", "contract"]);
-
-        const sign2 = await call(
-          "POST",
-          `/signing-sessions/${session.id}/steps/2/sign`,
-          supplierAuth.token,
-          { method: "USB_TOKEN", documentSha256: session.documentSha256 },
-          { "idempotency-key": randomUUID() },
-        );
-        if (!sign2.ok) failHttp(sign2, ["signing", "contract"]);
+        await signStep(1, ownerAuth);
+        const sign2 = await signStep(2, supplierAuth);
 
         const checkContract = await call("GET", `/contracts/${contract.id}`, ownerAuth.token);
         if (!checkContract.ok) failHttp(checkContract, ["contract"]);

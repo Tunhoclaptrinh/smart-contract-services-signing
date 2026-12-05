@@ -47,6 +47,10 @@
         "legalProfile": {
           "type": "string",
           "description": "e.g. COMMERCIAL (penalty cap 8%)"
+        },
+        "autoReleaseAllowed": {
+          "type": "boolean",
+          "description": "auto_release_allowed: true only for AUTO_IF_ALL_CONDITIONS (withEvaluationTerms)."
         }
       }
     },
@@ -90,7 +94,21 @@
           "graceDays": { "type": "integer", "minimum": 0 },
           "penaltyRatePct": { "type": "string" },
           "maxPenaltyPct": { "type": "string" },
-          "latePenalty": { "type": "boolean" }
+          "latePenalty": { "type": "boolean" },
+          "ruleScope": {
+            "type": "string",
+            "minLength": 1,
+            "description": "rule_scope (data pack release_rule_code): <ruleSet.id>:<milestone type>."
+          },
+          "requiredCondition": {
+            "type": "string",
+            "description": "EVENT:<type>, APPROVAL_QUORUM:<n> and NO_OPEN_DISPUTE joined by \" AND \"."
+          },
+          "conditionLogic": { "const": "ALL" },
+          "invoiceRequired": { "type": "boolean" },
+          "approvalRequired": { "type": "boolean" },
+          "approvalQuorum": { "type": "integer", "minimum": 0 },
+          "holdOnOpenDispute": { "type": "boolean" }
         }
       }
     },
