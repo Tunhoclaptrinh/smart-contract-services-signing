@@ -446,25 +446,29 @@
             "CONTRACT_OWNER": "all",
             "LEGAL_REVIEWER": "all",
             "ADMIN_AUDITOR": "all",
-            "SYSTEM_ADMIN": "all"
+            "SYSTEM_ADMIN": "all",
+            "ORG_ADMIN": "org"
           }
         },
         {
           "key": "milestone-templates:create",
           "grants": {
-            "SYSTEM_ADMIN": "all"
+            "SYSTEM_ADMIN": "all",
+            "ORG_ADMIN": "org"
           }
         },
         {
           "key": "milestone-templates:update",
           "grants": {
-            "SYSTEM_ADMIN": "all"
+            "SYSTEM_ADMIN": "all",
+            "ORG_ADMIN": "org"
           }
         },
         {
           "key": "milestone-templates:delete",
           "grants": {
-            "SYSTEM_ADMIN": "all"
+            "SYSTEM_ADMIN": "all",
+            "ORG_ADMIN": "org"
           }
         },
         {
@@ -603,25 +607,29 @@
           "grants": {
             "CONTRACT_OWNER": "all",
             "LEGAL_REVIEWER": "all",
-            "SYSTEM_ADMIN": "all"
+            "SYSTEM_ADMIN": "all",
+            "ORG_ADMIN": "org"
           }
         },
         {
           "key": "contract-templates:create",
           "grants": {
-            "SYSTEM_ADMIN": "all"
+            "SYSTEM_ADMIN": "all",
+            "ORG_ADMIN": "org"
           }
         },
         {
           "key": "contract-templates:update",
           "grants": {
-            "SYSTEM_ADMIN": "all"
+            "SYSTEM_ADMIN": "all",
+            "ORG_ADMIN": "org"
           }
         },
         {
           "key": "contract-templates:delete",
           "grants": {
-            "SYSTEM_ADMIN": "all"
+            "SYSTEM_ADMIN": "all",
+            "ORG_ADMIN": "org"
           }
         },
         {
