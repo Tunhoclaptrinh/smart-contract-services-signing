@@ -1002,13 +1002,16 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
     ) {
       throw new ForbiddenException("SIGNING_ACCESS_DENIED");
     }
-    const needsNames = Boolean(actor) && found.steps.some(
-      (step) => step.status === "SIGNED" && lacksSignerName(step),
-    );
+    const needsNames =
+      Boolean(actor) &&
+      found.steps.some(
+        (step) => step.status === "SIGNED" && lacksSignerName(step),
+      );
     const history =
       actor && (!found.createdByUserId || needsNames)
         ? (await this.repo.list("audit")).filter(
-            (entry) => entry.resource === "signing" && entry.recordId === found.id,
+            (entry) =>
+              entry.resource === "signing" && entry.recordId === found.id,
           )
         : [];
     return {
@@ -1027,10 +1030,13 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
                 entry.action === "SIGN_STEP" &&
                 (!step.signedAt || entry.createdAt >= step.signedAt) &&
                 signer?.id === step.signerUserId &&
-                name && name !== signer.id
+                name &&
+                name !== signer.id
               );
             });
-            const name = (signingEntry?.actor as Actor | undefined)?.displayName.trim();
+            const name = (
+              signingEntry?.actor as Actor | undefined
+            )?.displayName.trim();
             return name ? { ...step, signerName: name } : step;
           })
         : found.steps,
@@ -1539,7 +1545,12 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
     return request;
   }
 
-  async deviceChallenge(id: string, step: number, actor: Actor, includeCode = true) {
+  async deviceChallenge(
+    id: string,
+    step: number,
+    actor: Actor,
+    includeCode = true,
+  ) {
     const request = await this.getDeviceRequest(id, step, actor, true);
     const metadata = {
       method: request.method,
@@ -1569,7 +1580,10 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
     return {
       ...metadata,
       status: tx.status === "SIGNED" ? "APPROVED" : tx.status,
-      code: includeCode && tx.status === "PENDING" ? tx.confirmationCode : undefined,
+      code:
+        includeCode && tx.status === "PENDING"
+          ? tx.confirmationCode
+          : undefined,
       expiresAt: tx.expiresAt,
     };
   }
