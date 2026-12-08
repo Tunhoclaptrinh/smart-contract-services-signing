@@ -1,5 +1,11 @@
 # Changelog — signing
 
+## 2026-12-08 — Demo evidence routes
+
+- Implement the evidence upload, bound receipt and content routes already used by Web and Execution. Authorize against Execution with the caller JWT; bind immutable contract/milestone/event/actor metadata and reuse file integrity/audit storage.
+- Keep primary document upload permissions unchanged and authorize evidence downloads through milestone visibility.
+
+
 ## 2026-12-08
 
 - Use internal contract reads and ACTIVATE/UNLOCK routes with SIGNING_CONTRACT_KEY for background jobs and expired caller sessions; retain the saga idempotency key and single version retry.

@@ -176,3 +176,17 @@ không khẳng định lại E2E 10/10 hoặc trạng thái ruleSet tại execut
 `verifications.service.ts`: khi nhận `verification.requested`, lưu `requestedByUserId` từ `actor.id` của sự kiện (không lấy người nhận từ data). Job khôi phục phát `evidence.verified`/`evidence.rejected` với `data.recipientIds` là `[requestedByUserId]`, thiếu người nộp thì `[]`. Message lặp không đổi người nộp đã lưu.
 
 Kiểm thử `background-transitions.test.mjs` kiểm route/key, fallback 401, giới hạn retry, saga key, thông báo cả hai kết quả và actor vắng; `package-integrity.test.mjs` kiểm thiếu khóa giữ activation qua restart và không ghi token.
+
+## Tệp chứng từ qua Signing (sửa chặn demo 10/12)
+
+Web và Execution đã dùng ba route dưới đây, nhưng Signing trước đây chưa triển khai nên nộp tệp trả 404. `documents.controller.ts` và `documents.service.ts` nối lại đúng các route này, dùng lại kho tệp, kiểm magic bytes, SHA-256 và audit hiện có.
+
+| Endpoint | Quyền và kiểm tra |
+| --- | --- |
+| `POST /documents/evidence` multipart `file`, `milestoneId`, `eventType` | `evidence:submit`; chuyển JWT người gọi tới `EXECUTION_URL/api/v1/milestones/{id}/evidence-upload/{eventType}` để kiểm thành viên, bên nộp, mốc còn mở và chứng từ đang chờ trước khi ghi tệp; 400 INVALID_EVIDENCE_SCOPE/FILE_REQUIRED, 403 NOT_AUTHORIZED_PARTY, 409 MILESTONE_LOCKED, 503 khi thiếu/upstream lỗi |
+| `GET /documents/{id}/evidence-upload` | `evidence:submit`; chỉ EVIDENCE do đúng actor đã nộp, để Execution đối chiếu receipt khi nhận chứng từ; 403/404 DOCUMENT_NOT_FOUND |
+| `GET /documents/{id}/evidence-content` | `contracts:read`; chuyển JWT tới GET mốc ở Execution để kiểm quyền xem cả bên mua/bán, khớp contractId đã đóng băng; kiểm SHA-256 trước khi trả bytes; 403/404, 409 DOCUMENT_CHANGED |
+
+`documents.evidence` giữ `{milestoneId, eventType, signerId}` cùng bản ghi upload và audit. `contractId` lấy từ Execution, `signerId` lấy từ actor; bỏ qua dữ kiện tự khai về người, bên, mục đích tài liệu. Luôn EVIDENCE, không thay quyền tải PRIMARY/APPENDIX. Không lưu JWT. `EXECUTION_URL` do compose cấp; không gọi database của Execution.
+
+Nguồn đối chiếu: CodeCash `evidence-documents.ts`/`evidence-store.ts` kiểm scope trước gắn chứng từ và kiểm lại băm khi đọc (BR-A10, BR-B03); BTL tách bước tải tệp và gắn sự kiện nên receipt ghim thêm mốc, loại và actor. Test HTTP `evidence-documents.test.mjs` kiểm thành công, giả mạo body, sai mốc/người/bên, đọc giữa hai bên và không mở quyền upload hợp đồng chính.
