@@ -9,11 +9,13 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Headers,
   Inject,
   Param,
   ParseIntPipe,
   Post,
+  Query,
   Req,
   Res,
 } from "@nestjs/common";
@@ -109,13 +111,15 @@ export class SigningController {
   }
 
   @Get(":id/steps/:n/challenge")
+  @Header("Cache-Control", "no-store")
   @RequirePermission("signing:sign")
   challenge(
     @Param("id") id: string,
     @Param("n", ParseIntPipe) step: number,
     @CurrentUser() actor: Actor,
+    @Query("view") view?: string,
   ) {
-    return this.signing.deviceChallenge(id, step, actor);
+    return this.signing.deviceChallenge(id, step, actor, view !== "status");
   }
 
   @Post(":id/steps/:n/reject")

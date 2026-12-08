@@ -68,6 +68,11 @@ export interface SigningStep {
   proof: LocalProof | null;
 }
 
+const lacksSignerName = (step: SigningStep) => {
+  const name = step.signerName?.trim();
+  return !name || name === step.signerUserId;
+};
+
 export interface SigningSessionRecord extends RecordEntity {
   contractId: string;
   createdByUserId?: string;
@@ -948,6 +953,8 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
         return {
           id: session.id,
           contractId: session.contractId,
+          contractCode:
+            session.contractSnapshot?.contract?.code ?? session.contractId,
           title:
             session.contractSnapshot?.contract?.title ?? session.contractId,
           status,
@@ -995,18 +1002,53 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
     ) {
       throw new ForbiddenException("SIGNING_ACCESS_DENIED");
     }
+    const needsNames =
+      Boolean(actor) &&
+      found.steps.some(
+        (step) => step.status === "SIGNED" && lacksSignerName(step),
+      );
+    const history =
+      actor && (!found.createdByUserId || needsNames)
+        ? (await this.repo.list("audit")).filter(
+            (entry) =>
+              entry.resource === "signing" && entry.recordId === found.id,
+          )
+        : [];
     return {
       ...found,
       status: signingStatus(found),
       createdByUserId: actor
-        ? await this.findSessionCreator(found)
+        ? await this.findSessionCreator(found, history)
         : found.createdByUserId,
+      steps: needsNames
+        ? found.steps.map((step) => {
+            if (step.status !== "SIGNED" || !lacksSignerName(step)) return step;
+            const signingEntry = history.find((entry) => {
+              const signer = entry.actor as Actor | undefined;
+              const name = signer?.displayName?.trim();
+              return (
+                entry.action === "SIGN_STEP" &&
+                (!step.signedAt || entry.createdAt >= step.signedAt) &&
+                signer?.id === step.signerUserId &&
+                name &&
+                name !== signer.id
+              );
+            });
+            const name = (
+              signingEntry?.actor as Actor | undefined
+            )?.displayName.trim();
+            return name ? { ...step, signerName: name } : step;
+          })
+        : found.steps,
     };
   }
 
-  private async findSessionCreator(session: SigningSessionRecord) {
+  private async findSessionCreator(
+    session: SigningSessionRecord,
+    history?: RecordEntity[],
+  ) {
     if (session.createdByUserId) return session.createdByUserId;
-    const creation = (await this.repo.list("audit")).find(
+    const creation = (history ?? (await this.repo.list("audit"))).find(
       (entry) =>
         entry.action === "CREATE_SIGNING_SESSION" &&
         entry.resource === "signing" &&
@@ -1503,7 +1545,12 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
     return request;
   }
 
-  async deviceChallenge(id: string, step: number, actor: Actor) {
+  async deviceChallenge(
+    id: string,
+    step: number,
+    actor: Actor,
+    includeCode = true,
+  ) {
     const request = await this.getDeviceRequest(id, step, actor, true);
     const metadata = {
       method: request.method,
@@ -1520,7 +1567,7 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
       return {
         ...metadata,
         status,
-        code: status === "PENDING" ? challenge.code : undefined,
+        code: includeCode && status === "PENDING" ? challenge.code : undefined,
         expiresAt: challenge.expiresAt,
       };
     }
@@ -1533,7 +1580,10 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
     return {
       ...metadata,
       status: tx.status === "SIGNED" ? "APPROVED" : tx.status,
-      code: tx.status === "PENDING" ? tx.confirmationCode : undefined,
+      code:
+        includeCode && tx.status === "PENDING"
+          ? tx.confirmationCode
+          : undefined,
       expiresAt: tx.expiresAt,
     };
   }
@@ -1813,6 +1863,9 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
           return;
         }
         step.status = "SIGNED";
+        const name = actor.displayName?.trim();
+        if (lacksSignerName(step) && step.signerUserId === actor.id && name)
+          step.signerName = name;
         step.method = method;
         step.signedAt = signedAt;
         step.proof = proof;

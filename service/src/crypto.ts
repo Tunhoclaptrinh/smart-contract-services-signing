@@ -155,3 +155,20 @@ export function verifySignerProof(proof: LocalProof, signerUserId: string) {
     return false;
   }
 }
+
+type SignedSession = import("./signing.service").SigningSessionRecord;
+
+export function validStepProof(
+  session: SignedSession,
+  step: SignedSession["steps"][number],
+) {
+  const proof = step.proof;
+  return Boolean(
+    proof &&
+    proof.payload.sessionId === session.id &&
+    proof.payload.documentSha256 === session.documentSha256 &&
+    proof.payload.signerUserId === step.signerUserId &&
+    proof.payload.stepNo === step.stepNo &&
+    verifySignerProof(proof, step.signerUserId),
+  );
+}

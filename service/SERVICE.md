@@ -46,7 +46,7 @@ commit** với mã theo luật ở mục 4 của `CLAUDE.md` (CI `pnpm check:doc
 
 | Collection | Ý nghĩa | Khai báo trong `packages/contracts/resources.json`? |
 | --- | --- | --- |
-| `documents` | Văn bản và tệp: phiên bản, mã băm SHA-256, niêm phong | nội bộ service |
+| `documents` | Văn bản và tệp: phiên bản, mã băm SHA-256, niêm phong, mã băm các bản PDF xuất kèm bằng chứng ký | nội bộ service |
 | `signing` | Phiên ký và các lượt ký theo thứ tự | nội bộ service |
 | `signing-activations` | Yêu cầu kích hoạt S2 đang chờ sau khi đã lưu chữ ký cuối và niêm phong | nội bộ service |
 | `signing-requests` | Yêu cầu gửi nhà cung cấp ký, trạng thái `PENDING_PROVIDER` để đối soát | nội bộ service |
@@ -63,13 +63,14 @@ commit** với mã theo luật ở mục 4 của `CLAUDE.md` (CI `pnpm check:doc
 | `GET /signing-sessions/contracts/{id}/setup` | `signing:sign` | 404 `CONTRACT_NOT_FOUND`; 409 `CONTRACT_PACKAGE_INCOMPLETE`, `PARTY_NAME_UNAVAILABLE`, `RULE_SET_UNAVAILABLE` |
 | `POST /signing-sessions/contracts/{id}/document` | `documents:upload` | 404 `CONTRACT_NOT_FOUND`, 409 `CONTRACT_PACKAGE_REQUIRED` / `CONTRACT_PACKAGE_INCOMPLETE`; lỗi dữ liệu contract được trả nguyên |
 | `PUT /documents/{id}/signature-positions` | `documents:upload` và cùng tổ chức | 400 `INVALID_SIGNATURE_POSITIONS`, `INVALID_PDF`, `SLOT_OVERLAP`, 409 `DOCUMENT_FROZEN` |
-| `GET /signing-sessions/{id}/steps/{n}/challenge` | `signing:sign` và đúng người được gán | 403 `NOT_ASSIGNED_SIGNER`, 404 `DEVICE_CHALLENGE_NOT_FOUND` |
+| `GET /signing-sessions/{id}/steps/{n}/challenge` | `signing:sign` và đúng người được gán | Trang web dùng `view=status` để đọc trạng thái không kèm mã. Phản hồi có `Cache-Control: no-store`. 403 `NOT_ASSIGNED_SIGNER`, 404 `DEVICE_CHALLENGE_NOT_FOUND` |
 | `POST /signing-sessions/{id}/steps/{n}/challenge` | `signing:sign` và đúng người được gán | 409 `DEVICE_CHALLENGE_EXPIRED`, 422 `DEVICE_CODE_INVALID` |
 | `POST /documents` | `documents:upload` | 415 `UNSUPPORTED_MEDIA_TYPE`, 413 `FILE_TOO_LARGE` (BR-A11) |
 | `GET /documents/{id}` | `documents:read` và cùng tổ chức hoặc được gán ký | 403 `DOCUMENT_ACCESS_DENIED`, 404 `DOCUMENT_NOT_FOUND` |
 | `GET /documents/{id}/content` | `documents:download` và cùng tổ chức hoặc được gán ký | 404 `DOCUMENT_NOT_FOUND`, 409 `DOCUMENT_CHANGED` (BR-A10) |
+| `GET /documents/{id}/signed-content` | `documents:download` và cùng tổ chức hoặc được gán ký | PDF đã hoàn tất ký có thêm trang bằng chứng mô phỏng và JSON đính kèm. 409 nếu chưa ký đủ, nội dung thay đổi hoặc bằng chứng sai. 415 nếu tệp gốc không phải PDF. |
 | `POST /signing-sessions` | `signing:sign` và được TV2 cho phép khoá hợp đồng | 409 `CONTRACT_NOT_AGREED`, 409 `SIGNING_ALREADY_EXISTS` / `CONTRACT_PACKAGE_INCOMPLETE`, 503 `SAGA_COMPENSATED` hoặc `SAGA_COMPENSATION_PENDING` |
-| `GET /signing-sessions/{id}` | `signing:verify` và cùng tổ chức hoặc được gán ký | 404 `SIGNING_NOT_FOUND` |
+| `GET /signing-sessions/{id}` | `signing:verify` và cùng tổ chức hoặc được gán ký | Tên còn thiếu của lượt đã ký được đối chiếu với nhật ký `SIGN_STEP` trong cùng phiên. 404 `SIGNING_NOT_FOUND` |
 | `POST /signing-sessions/{id}/steps/{n}/sign` | người được gán (`Idempotency-Key`) | 403 `NOT_ASSIGNED_SIGNER`, 409 `NOT_YOUR_TURN`, `ALREADY_SIGNED`, `DOCUMENT_CHANGED` hoặc `INVALID_SIGNATURE_PROOF` (BR-A09, A10), `CONTRACT_PACKAGE_INCOMPLETE`; 503 `SAGA_COMPENSATION_PENDING` khi chưa UNLOCK được snapshot hỏng |
 | `POST /signing-sessions/{id}/steps/{n}/reject` | người đang đến lượt thứ 2 trở đi, trừ người tạo phiên (`Idempotency-Key`) | 400 lý do thiếu hoặc quá 500 ký tự, 403 `NOT_ASSIGNED_SIGNER` hoặc `SIGNING_REJECTION_NOT_ALLOWED`, 409 `NOT_YOUR_TURN` hoặc `ALREADY_SIGNED` |
 | `POST /signing-sessions/{id}/correct` | người tạo phiên (`Idempotency-Key`) | 400 nếu PDF không hợp lệ hoặc thiếu trang có vị trí ký, 403 khác người tạo, 409 nếu lượt hiện tại chưa bị từ chối hoặc PDF không thay đổi |
@@ -94,7 +95,7 @@ Sửa và gửi lại yêu cầu PDF chính có SHA-256 khác với bản đang 
 
 ## Rà soát nghiệp vụ
 
-- BR-A10 vẫn xác minh nội dung theo SHA-256. Khi cùng byte xuất hiện trong nhiều văn bản còn nguyên vẹn, tra cứu công khai trả kết quả chung và ẩn trường định danh hợp đồng để tránh gán nhầm.
+- BR-A10 vẫn xác minh nội dung theo SHA-256. Bản PDF xuất kèm bằng chứng có mã SHA-256 riêng, được đối chiếu về tệp gốc đã niêm phong và bằng chứng ký của phiên hoàn tất. Khi cùng byte xuất hiện trong nhiều văn bản còn nguyên vẹn, tra cứu công khai trả kết quả chung và ẩn trường định danh hợp đồng để tránh gán nhầm.
 - Khi ký và xác minh lại, chữ ký cục bộ đối chiếu với kho khóa người ký trong `TRUST_DIR`. Tra cứu khóa trong lúc xác minh chỉ đọc. Chữ ký `REMOTE_CA` phải khớp `SIGNER_KEY_FINGERPRINT` do người vận hành cấu hình độc lập. Thiếu khóa tin cậy hoặc proof dùng khóa khác thì trả `INVALID_SIGNATURE_PROOF`.
 - Route có `RequirePermission`; metadata và nội dung tài liệu giới hạn theo tổ chức hoặc người được gán ký, kết hợp quyền của ma trận nền. Quyền đọc/tải của vai trò `SUPPLIER` cần đồng bộ qua nhánh nền. Kết quả xác minh giới hạn theo tổ chức yêu cầu.
 - Khi bù trừ gọi contract thất bại, lưu saga-log `PENDING`, trả `SAGA_COMPENSATION_PENDING`, job thử lại; không báo đã bù trừ thành công khi TV2 chưa xác nhận.
@@ -110,7 +111,7 @@ Sửa và gửi lại yêu cầu PDF chính có SHA-256 khác với bản đang 
 
 - Khi đặt `SIGNER_URL`, cần đặt `SIGNER_KEY_FINGERPRINT` bằng SHA-256 dạng hex chữ thường của khóa công khai SPKI PEM đã xác nhận. Cấu hình simulator với `SIMULATOR_PRIVATE_KEY_FILE` trỏ tới khóa Ed25519 được tạo riêng để khóa không đổi sau restart. Khóa riêng được cấp cho simulator qua tệp. Giữ kho `TRUST_DIR` qua restart để kiểm lại chữ ký cục bộ đã lưu.
 - `CONTRACT_URL` trỏ đến TV2. `signing` đọc hợp đồng qua `GET /contracts/{id}` (lấy `title`, `state`, `version`, `organizationId`, `supplierId`, `signers`/`members`) và `GET /contracts/{id}/package` (lấy `ContractPackage` terms khi ở `AGREED`/`SIGNING`/`ACTIVE`). Chuyển trạng thái gọi `POST /contracts/{id}/transitions` với body đúng `{ action: "LOCK" | "UNLOCK" | "ACTIVATE", version }` và header `Idempotency-Key`; nếu gặp `409 VERSION_CONFLICT`, `signing` đọc lại `version` và thử lại tối đa 1 lần.
-- Bước TV2 tải hợp đồng gọi `POST /documents` rồi chuyển đến `/contracts/:contractId/sign-positions?documentId=...`. Người dùng có thể lưu vị trí trên bản nháp. TV3 chỉ tạo phiên khi hợp đồng đã chốt. Vị trí dùng tỉ lệ chuẩn hóa gốc trên-trái, lưu với văn bản và được đưa vào payload khi ký. PDF hiển thị ô trên web, còn tệp tải xuống giữ nguyên byte đã băm. DOCX tải và ký theo lượt, muốn đặt vị trí trực quan thì dùng bản PDF.
+- Bước TV2 tải hợp đồng gọi `POST /documents` rồi chuyển đến `/contracts/:contractId/sign-positions?documentId=...`. Người dùng có thể lưu vị trí trên bản nháp. TV3 chỉ tạo phiên khi hợp đồng đã chốt. Vị trí dùng tỉ lệ chuẩn hóa gốc trên-trái, lưu với văn bản và được đưa vào payload khi ký. PDF hiển thị ô trên web, còn nút tải tệp gốc trả nguyên byte đã băm. Khi đã ký đủ, người dùng có thể tải riêng bản PDF có trang bằng chứng. DOCX tải và ký theo lượt, muốn đặt vị trí trực quan thì dùng bản PDF.
 - Nếu đã có tệp chính, S1 dùng tệp đó. Nếu chưa gắn tệp và snapshot hợp lệ, service dựng PDF từ điều khoản đã chốt. Kể cả SIGNING_DEMO_MODE=1 cũng không được thiếu snapshot; client không gửi contractSnapshot để thay thế dữ liệu contract.
 - Signing luôn yêu cầu xác nhận thiết bị cho ba phương thức ký số. USB Token dùng PIN demo `1234`, SmartCA duyệt yêu cầu trên ứng dụng mô phỏng, và MySign dùng OTP bốn chữ số trong hộp tin nhắn mô phỏng. Xác nhận mới phải kèm mã giao dịch. Yêu cầu hết hạn sau 5 phút và từ chối khi nhập sai mã 5 lần. Nút từ chối trên thiết bị hủy giao dịch xác nhận hiện tại. Thao tác từ chối hợp đồng dùng luồng rà soát riêng.
 - Khi chưa đặt `SIGNER_URL`, Signing lưu yêu cầu mô phỏng và đối soát sau khi người ký duyệt để tạo bằng chứng Ed25519. Khi đã đặt `SIGNER_URL`, bộ mô phỏng nhà cung cấp thực hiện xác nhận và tạo bằng chứng. Signing chỉ ghi nhận lượt đã ký sau khi kiểm tra bằng chứng và bản PDF.

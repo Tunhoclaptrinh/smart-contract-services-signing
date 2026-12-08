@@ -20,9 +20,10 @@ import {
   type ContractPackageV1,
 } from "@sc/nest-common";
 import { PDFDocument } from "pdf-lib";
-import { renderContractPdf } from "./contract-pdf";
-import { sha256 } from "./crypto";
+import { renderContractPdf, renderSignedPdf } from "./contract-pdf";
+import { sha256, validStepProof } from "./crypto";
 import type { UploadedFilePart } from "./multipart";
+import type { SigningSessionRecord } from "./signing.service";
 
 export const DOCUMENT_MAX_BYTES = 20 * 1024 * 1024;
 const UUID_RE = /^[a-f0-9-]{36}$/i;
@@ -51,6 +52,7 @@ export interface DocumentRecord extends RecordEntity {
   sealed: boolean;
   sealedAt: string | null;
   signaturePositions?: SignaturePosition[];
+  signedExportHashes?: string[];
   cancelled?: boolean;
   evidence?: { milestoneId: string; eventType: string; signerId: string };
 }
@@ -264,6 +266,53 @@ export class DocumentsService {
     return { record, bytes };
   }
 
+  async downloadSignedPdf(id: string, actor: Actor): Promise<Buffer> {
+    await this.get(id, actor);
+    const { record, bytes } = await this.readVerifiedContent(id);
+    if (record.kind !== "PDF")
+      throw new UnsupportedMediaTypeException("UNSUPPORTED_MEDIA_TYPE");
+    const sessions = (await this.repo.list(
+      "signing",
+    )) as SigningSessionRecord[];
+    const session = sessions.find(
+      (candidate) =>
+        candidate.documentId === id &&
+        candidate.status === "COMPLETED" &&
+        !candidate.cancelled &&
+        !candidate.supersededBySessionId,
+    );
+    if (!record.sealed || !record.sealedAt || !session)
+      throw new ConflictException("SIGNING_INCOMPLETE");
+    if (record.sha256 !== session.documentSha256)
+      throw new ConflictException("DOCUMENT_CHANGED");
+    if (
+      !session.steps.length ||
+      session.steps.some(
+        (step) => step.status !== "SIGNED" || !validStepProof(session, step),
+      )
+    )
+      throw new ConflictException("INVALID_SIGNATURE_PROOF");
+
+    const exportBytes = await renderSignedPdf(bytes, session, record.sealedAt);
+    const exportHash = sha256(exportBytes);
+    if (!record.signedExportHashes?.includes(exportHash)) {
+      await this.repo.mutate("documents", (items) => {
+        const current = items.find((item) => item.id === id) as
+          DocumentRecord | undefined;
+        if (
+          !current?.sealed ||
+          current.cancelled ||
+          current.sha256 !== record.sha256
+        )
+          throw new ConflictException("DOCUMENT_CHANGED");
+        current.signedExportHashes = [
+          ...new Set([...(current.signedExportHashes ?? []), exportHash]),
+        ];
+      });
+    }
+    return exportBytes;
+  }
+
   async savePositions(
     id: string,
     positions: SignaturePosition[],
@@ -426,7 +475,10 @@ export class DocumentsService {
   async findBySealedHash(hash: string): Promise<DocumentRecord[]> {
     const items = (await this.repo.list("documents")) as DocumentRecord[];
     return items.filter(
-      (d) => d.sha256 === hash && d.sealed === true && !d.cancelled,
+      (d) =>
+        d.sealed === true &&
+        !d.cancelled &&
+        (d.sha256 === hash || d.signedExportHashes?.includes(hash)),
     );
   }
 }

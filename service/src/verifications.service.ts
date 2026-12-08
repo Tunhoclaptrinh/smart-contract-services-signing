@@ -21,7 +21,7 @@ import {
   type EventEnvelope,
   type RecordEntity,
 } from "@sc/nest-common";
-import { verifySignerProof } from "./crypto";
+import { validStepProof } from "./crypto";
 import { DocumentsService } from "./documents.service";
 import { SigningService, type SigningSessionRecord } from "./signing.service";
 
@@ -273,7 +273,7 @@ export class VerificationsService implements OnModuleInit, OnModuleDestroy {
         }
         for (const step of signaturesVoided ? [] : session.steps) {
           if (step.status === "SIGNED" && step.proof) {
-            const valid = this.validStepProof(session, step);
+            const valid = validStepProof(session, step);
             signatures.push({
               stepNo: step.stepNo,
               signerUserId: step.signerUserId,
@@ -456,21 +456,6 @@ export class VerificationsService implements OnModuleInit, OnModuleDestroy {
     return found;
   }
 
-  private validStepProof(
-    session: SigningSessionRecord,
-    step: SigningSessionRecord["steps"][number],
-  ) {
-    const proof = step.proof;
-    return Boolean(
-      proof &&
-      proof.payload.sessionId === session.id &&
-      proof.payload.documentSha256 === session.documentSha256 &&
-      proof.payload.signerUserId === step.signerUserId &&
-      proof.payload.stepNo === step.stepNo &&
-      verifySignerProof(proof, step.signerUserId),
-    );
-  }
-
   async publicVerify(hash: string) {
     if (!hash || !/^[a-f0-9]{64}$/i.test(hash)) {
       throw new BadRequestException("INVALID_HASH");
@@ -503,11 +488,10 @@ export class VerificationsService implements OnModuleInit, OnModuleDestroy {
         continue;
       }
       if (
-        session.documentSha256 !== normalized ||
+        session.documentSha256 !== doc.sha256 ||
         !session.steps.length ||
         !session.steps.every(
-          (step) =>
-            step.status === "SIGNED" && this.validStepProof(session, step),
+          (step) => step.status === "SIGNED" && validStepProof(session, step),
         )
       ) {
         invalidProof = true;
@@ -527,6 +511,7 @@ export class VerificationsService implements OnModuleInit, OnModuleDestroy {
       ...valid,
       documentId: match.id,
       contractId: match.contractId,
+      ...(match.sha256 === normalized ? {} : { documentSha256: match.sha256 }),
       sealedAt: match.sealedAt,
     };
   }
