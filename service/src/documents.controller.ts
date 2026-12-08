@@ -101,4 +101,19 @@ export class DocumentsController {
     res.setHeader("ETag", `"${record.sha256}"`);
     res.send(bytes);
   }
+
+  @Get(":id/signed-content")
+  @RequirePermission("documents:download")
+  async signedContent(
+    @Param("id") id: string,
+    @CurrentUser() actor: Actor,
+    @Res() res: Response,
+  ) {
+    const bytes = await this.documents.downloadSignedPdf(id, actor);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", "attachment");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "no-store");
+    res.send(bytes);
+  }
 }

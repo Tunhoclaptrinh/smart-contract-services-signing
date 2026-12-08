@@ -245,6 +245,27 @@ paths:
         "409":
           $ref: "#/components/responses/Problem"
           description: "DOCUMENT_CHANGED (BR-A10)"
+  /documents/{id}/signed-content:
+    get:
+      tags: [documents]
+      summary: Download a completed PDF with its simulated signature evidence
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Signed PDF export with signature evidence attached
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+          description: SIGNING_INCOMPLETE, DOCUMENT_CHANGED, or INVALID_SIGNATURE_PROOF
+        "415":
+          $ref: "#/components/responses/Problem"
   /documents/{id}/signature-positions:
     put:
       tags: [documents]
@@ -336,11 +357,17 @@ paths:
     get:
       tags: [signing-sessions]
       summary: Read the simulated device challenge for the assigned signer
+      parameters:
+        - name: view
+          in: query
+          description: Use status for desktop polling without the confirmation code.
+          schema: { type: string, enum: [status] }
       responses:
         "200":
-          {
-            description: "Challenge status, method, confirmationMode, transactionId, hash and expiration. Pending MySign challenges include a simulated OTP. Legacy requests retain their original confirmation code.",
-          }
+          description: "Challenge status, method, confirmationMode, transactionId, hash and expiration. Pending MySign challenges include a simulated OTP unless view=status. Legacy requests retain their original confirmation code in the device view."
+          headers:
+            Cache-Control:
+              schema: { type: string, example: no-store }
         "403": { description: "NOT_ASSIGNED_SIGNER" }
         "404": { description: "DEVICE_CHALLENGE_NOT_FOUND" }
     post:
@@ -381,7 +408,7 @@ paths:
       summary: List signing sessions visible to the current organization or assigned signer
       responses:
         "200":
-          description: "Summary array: id, contractId, title, status, nextSignerName, userStepStatus; excludes signature proofs"
+          description: "Summary array: id, contractId, contractCode, title, status, nextSignerName, userStepStatus; excludes signature proofs"
         "403":
           $ref: "#/components/responses/Problem"
           description: "Missing signing:verify permission"
@@ -421,7 +448,7 @@ paths:
           schema: { type: string }
       responses:
         "200":
-          description: Signing session
+          description: Signing session with display names for completed steps, recovered from the session's signing audit history when missing.
         "404":
           $ref: "#/components/responses/Problem"
           description: "SIGNING_NOT_FOUND"
@@ -625,6 +652,11 @@ paths:
                     properties:
                       status: { type: string, enum: [VALID, UNKNOWN, INVALID] }
                       sha256: { type: string }
+                      documentSha256:
+                        {
+                          type: string,
+                          description: SHA-256 of the original sealed PDF when the submitted hash belongs to a signed export,
+                        }
                       level: { type: string, enum: [SIMULATED] }
                       multipleMatches: { type: boolean }
                       documentId: { type: string }

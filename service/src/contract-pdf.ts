@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, type PDFPage } from "pdf-lib";
 import type { ContractPackageV1 } from "@sc/nest-common";
+import type { SigningSessionRecord } from "./signing.service";
 
 const fontFiles = ["latin", "vietnamese", "latin-ext"].map((subset) =>
   readFileSync(
@@ -11,11 +12,7 @@ const fontFiles = ["latin", "vietnamese", "latin-ext"].map((subset) =>
   ),
 );
 
-export async function renderContractPdf(
-  contractId: string,
-  snapshot?: Partial<ContractPackageV1>,
-) {
-  const pdf = await PDFDocument.create();
+async function pdfTextWriter(pdf: PDFDocument) {
   pdf.registerFontkit(fontkit);
   const fonts = await Promise.all(fontFiles.map((font) => pdf.embedFont(font)));
   const characterSets = fonts.map((font) => new Set(font.getCharacterSet()));
@@ -60,7 +57,15 @@ export async function renderContractPdf(
       }
     }
   }
+  return line;
+}
 
+export async function renderContractPdf(
+  contractId: string,
+  snapshot?: Partial<ContractPackageV1>,
+) {
+  const pdf = await PDFDocument.create();
+  const line = await pdfTextWriter(pdf);
   const contract = snapshot?.contract;
   const title = contract?.title ?? "Hợp đồng mô phỏng";
   pdf.setTitle(title);
@@ -104,6 +109,57 @@ export async function renderContractPdf(
   line(
     "ĐẠI DIỆN BÊN MUA                              ĐẠI DIỆN NHÀ CUNG CẤP",
     11,
+  );
+  return Buffer.from(await pdf.save());
+}
+
+export async function renderSignedPdf(
+  bytes: Buffer,
+  session: SigningSessionRecord,
+  sealedAt: string,
+) {
+  const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
+  const line = await pdfTextWriter(pdf);
+  const sealedDate = new Date(sealedAt);
+  const formatTime = new Intl.DateTimeFormat("vi-VN", {
+    dateStyle: "short",
+    timeStyle: "medium",
+    timeZone: "Asia/Ho_Chi_Minh",
+  });
+  const contractCode =
+    session.contractSnapshot?.contract?.code ?? session.contractId;
+  line("BẰNG CHỨNG CHỮ KÝ MÔ PHỎNG", 16);
+  line(`Mã hợp đồng: ${contractCode}`);
+  for (const step of session.steps) {
+    line("");
+    const party = step.party === "BUYER" ? "Bên mua" : "Nhà cung cấp";
+    const name = step.signerName?.trim();
+    line(
+      `${step.stepNo}. ${name && name !== step.signerUserId ? `${name} · ${party}` : party}`,
+      13,
+    );
+    const signedAt = new Date(step.signedAt ?? sealedAt);
+    line(`Đã ký ${formatTime.format(signedAt)} (giờ Việt Nam)`);
+  }
+  line("");
+  line("Có thể kiểm tra bản PDF này trên hệ thống Smart Contract Workflow.");
+  pdf.setModificationDate(sealedDate);
+  await pdf.attach(
+    Buffer.from(
+      JSON.stringify({
+        mode: "SIMULATED",
+        contractId: session.contractId,
+        sessionId: session.id,
+        documentSha256: session.documentSha256,
+        steps: session.steps,
+      }),
+    ),
+    "signature-evidence.json",
+    {
+      mimeType: "application/json",
+      creationDate: sealedDate,
+      modificationDate: sealedDate,
+    },
   );
   return Buffer.from(await pdf.save());
 }

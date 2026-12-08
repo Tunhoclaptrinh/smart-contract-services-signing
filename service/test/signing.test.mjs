@@ -8,6 +8,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { PDFDocument } from "pdf-lib";
 import { can, signActorToken } from "../../packages/nest-common/dist/index.js";
 import { evidenceFixtures, evidenceSamples } from "./verification-fixtures.mjs";
 
@@ -1567,6 +1568,15 @@ test("local signing enforces the simulated confirmation for each digital method"
       if (method === "VIETTEL_MYSIGN") assert.match(challenge.code, /^\d{4}$/);
       else assert.equal(challenge.code, undefined);
       assert.ok(Date.parse(challenge.expiresAt) > Date.now());
+      const statusResponse = await signingRequest(
+        `${challengePath}?view=status`,
+        buyer,
+      );
+      assert.equal(statusResponse.headers.get("cache-control"), "no-store");
+      const { data: statusOnly } = await statusResponse.json();
+      assert.equal(statusOnly.transactionId, challenge.transactionId);
+      assert.equal(statusOnly.status, "PENDING");
+      assert.equal(statusOnly.code, undefined);
       const wrongCode = challenge.code === "1111" ? "2222" : "1111";
       const submit = (approval) =>
         signingRequest(challengePath, buyer, "POST", {
@@ -1758,6 +1768,10 @@ test("prepare PDF and signature positions, confirm on a device, then retry S2 ac
   assert.equal(contractStates.get(deviceContractId), "SIGNING");
   const publicPath = `${base}/public/verify?hash=${document.sha256}`;
   assert.equal((await (await fetch(publicPath)).json()).data.status, "UNKNOWN");
+  const signedContent = `/documents/${document.id}/signed-content`;
+  const incompleteExport = await signingRequest(signedContent, buyer);
+  assert.equal(incompleteExport.status, 409);
+  assert.equal((await incompleteExport.json()).code, "SIGNING_INCOMPLETE");
   allowDeviceActivation = true;
   await waitForSigningState(
     async () =>
@@ -1767,6 +1781,40 @@ test("prepare PDF and signature positions, confirm on a device, then retry S2 ac
   const verified = (await (await fetch(publicPath)).json()).data;
   assert.equal(verified.status, "VALID");
   assert.equal(verified.level, "SIMULATED");
+  assert.equal((await signingRequest(signedContent, outsider)).status, 403);
+  const exported = await signingRequest(signedContent, buyer);
+  assert.equal(exported.status, 200, await exported.clone().text());
+  const signedBytes = Buffer.from(await exported.arrayBuffer());
+  const original = await signingRequest(
+    `/documents/${document.id}/content`,
+    buyer,
+  );
+  const originalBytes = Buffer.from(await original.arrayBuffer());
+  assert.equal(
+    createHash("sha256").update(originalBytes).digest("hex"),
+    document.sha256,
+  );
+  assert.equal(
+    (await PDFDocument.load(signedBytes)).getPageCount(),
+    (await PDFDocument.load(originalBytes)).getPageCount() + 1,
+  );
+  const repeated = await signingRequest(signedContent, buyer);
+  assert.deepEqual(Buffer.from(await repeated.arrayBuffer()), signedBytes);
+  const signedHash = createHash("sha256").update(signedBytes).digest("hex");
+  const rechecked = await (
+    await fetch(`${base}/public/verify?hash=${signedHash}`)
+  ).json();
+  assert.equal(rechecked.data.status, "VALID");
+  assert.equal(rechecked.data.documentSha256, document.sha256);
+  assert.equal(rechecked.data.documentId, document.id);
+  const changedHash = createHash("sha256")
+    .update(signedBytes)
+    .update("\n")
+    .digest("hex");
+  const changed = await (
+    await fetch(`${base}/public/verify?hash=${changedHash}`)
+  ).json();
+  assert.equal(changed.data.status, "UNKNOWN");
   const records = JSON.parse(
     readFileSync(join(dataDir, "records.json"), "utf8"),
   );
