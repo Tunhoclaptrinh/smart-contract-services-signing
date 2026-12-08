@@ -79,3 +79,5 @@
 - Bổ sung trạng thái chờ bù trừ S1 và tiếp tục job xác minh còn pending.
 - Thêm kiểm thử provider outage/recovery, proof bị sửa, API đọc sai ID và mock TV2 để thử độc lập.
 - Tách gói hợp đồng và PDF giả vào cấu hình mô phỏng.
+
+- Thêm kho bytes PostgreSQL tùy chọn cho tài liệu và khóa ổn định qua environment để chạy Render Free/Neon; giữ kiểm tra SHA-256 và provider mô phỏng.

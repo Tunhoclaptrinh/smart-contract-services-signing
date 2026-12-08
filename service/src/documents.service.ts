@@ -1,3 +1,4 @@
+import { DocumentBlobStore } from "./document-blob-store";
 import { auditEntry } from "./audit";
 import {
   BadRequestException,
@@ -11,8 +12,6 @@ import {
   UnsupportedMediaTypeException,
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
 import {
   Repository,
   ServiceClient,
@@ -110,13 +109,9 @@ export function detectDocumentMediaType(
 export class DocumentsService {
   constructor(@Inject(Repository) private readonly repo: Repository) {}
 
-  private uploadsDir(): string {
-    const root = process.env.REPO_ROOT || process.cwd();
-    return resolve(root, process.env.DATA_DIR ?? ".data", "uploads");
-  }
-
-  private filePath(id: string): string {
-    return resolve(this.uploadsDir(), id);
+  private readonly blobs = new DocumentBlobStore();
+  async onModuleDestroy() {
+    await this.blobs.close();
   }
 
   async upload(
@@ -167,8 +162,7 @@ export class DocumentsService {
       updatedAt: now,
     };
 
-    await mkdir(this.uploadsDir(), { recursive: true });
-    await writeFile(this.filePath(id), file.buffer, { flag: "wx" });
+    await this.blobs.put(id, file.buffer);
     await this.repo.mutate(
       "documents",
       (items) => {
@@ -260,7 +254,7 @@ export class DocumentsService {
     const record = await this.get(id);
     let bytes: Buffer;
     try {
-      bytes = await readFile(this.filePath(id));
+      bytes = await this.blobs.get(id);
     } catch {
       throw new ConflictException("DOCUMENT_CHANGED");
     }
@@ -403,8 +397,7 @@ export class DocumentsService {
       createdAt: now,
       updatedAt: now,
     };
-    await mkdir(this.uploadsDir(), { recursive: true });
-    await writeFile(this.filePath(id), pdf, { flag: "wx" });
+    await this.blobs.put(id, pdf);
     await this.repo.transact(["documents", "saga-log"], (tables) => {
       trackFreeze(tables["saga-log"], record.id, true);
       tables.documents.push(record);

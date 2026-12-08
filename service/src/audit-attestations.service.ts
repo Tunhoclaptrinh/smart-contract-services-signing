@@ -44,13 +44,19 @@ function keyPath(keyId: string): string {
 export class AuditAttestationsService {
   async attest(digestSha256: string) {
     const privateKeyFile = process.env.AUDIT_ATTESTATION_PRIVATE_KEY_FILE;
-    if (!privateKeyFile)
+    const privateKeyPem = process.env.AUDIT_ATTESTATION_PRIVATE_KEY?.replace(
+      /\\n/g,
+      "\n",
+    );
+    if (!privateKeyFile && !privateKeyPem)
       throw new ServiceUnavailableException(
         "AUDIT_ATTESTATION_KEY_UNAVAILABLE",
       );
 
     try {
-      const privateKey = createPrivateKey(await readFile(privateKeyFile));
+      const privateKey = createPrivateKey(
+        privateKeyPem ?? (await readFile(privateKeyFile!)),
+      );
       const key = keyIdentity(createPublicKey(privateKey));
       // Publish the verification key before returning a signature.
       const destination = keyPath(key.keyId);
@@ -81,6 +87,14 @@ export class AuditAttestationsService {
 
   async publicKey(keyId: string) {
     try {
+      const currentPem = process.env.AUDIT_ATTESTATION_PRIVATE_KEY?.replace(
+        /\\n/g,
+        "\n",
+      );
+      const current = currentPem
+        ? keyIdentity(createPublicKey(createPrivateKey(currentPem)))
+        : undefined;
+      if (current?.keyId === keyId) return current;
       const key = keyIdentity(createPublicKey(await readFile(keyPath(keyId))));
       if (key.keyId !== keyId)
         throw new ServiceUnavailableException(
