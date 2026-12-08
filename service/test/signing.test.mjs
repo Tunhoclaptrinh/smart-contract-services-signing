@@ -1,3 +1,4 @@
+process.env.SIGNING_CONTRACT_KEY = "test-signing-contract-key-00000000001";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -229,7 +230,7 @@ test.before(async () => {
     let body = "";
     for await (const chunk of req) body += chunk;
     const parsed = body ? JSON.parse(body) : {};
-    const urlPath = (req.url ?? "").split("?")[0];
+    let urlPath = (req.url ?? "").split("?")[0];
 
     if (req.method === "GET" && urlPath === "/api/v1/directory/people") {
       directoryReads++;
@@ -252,6 +253,16 @@ test.before(async () => {
       return;
     }
 
+    if (urlPath.startsWith("/api/v1/internal/signing/contracts/")) {
+      assert.equal(
+        req.headers["x-signing-key"],
+        process.env.SIGNING_CONTRACT_KEY,
+      );
+      assert.equal(req.headers.authorization, undefined);
+      if (req.method === "POST")
+        assert.ok(["ACTIVATE", "UNLOCK"].includes(parsed.action));
+      urlPath = urlPath.replace("/internal/signing", "");
+    }
     const getMatch = /^\/api\/v1\/contracts\/([^/]+)$/.exec(urlPath);
     if (req.method === "GET" && getMatch) {
       const id = decodeURIComponent(getMatch[1]);
