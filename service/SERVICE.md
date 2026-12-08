@@ -39,7 +39,7 @@ commit** với mã theo luật ở mục 4 của `CLAUDE.md` (CI `pnpm check:doc
 1. **Saga S1 (`POST /signing-sessions`)**: đọc `GET /contracts/{id}` và `/package`, kiểm đủ tên hai bên, ruleSet và phần dữ liệu bắt buộc **trước khi LOCK hoặc tạo tài liệu**. Tên và release lấy nguyên từ contract. Sau đó ghi hồ sơ khôi phục trước khi gửi `LOCK` (`AGREED → SIGNING`, body có version và `Idempotency-Key: <sagaId>:START_SIGNING`; 409 VERSION_CONFLICT thì đọc lại và thử tối đa một lần). Sau LOCK đọc lại và kiểm gói lần nữa, đóng băng tài liệu và hồ sơ khôi phục cùng giao dịch, rồi tạo phiên cùng sự kiện lượt ký. Lỗi sau LOCK hoàn tác tài liệu rồi gửi UNLOCK. Job khôi phục hồ sơ quá hạn; S1_RECOVERY_DELAY_MS mặc định 60 giây. Chưa xác nhận được bù trừ trả 503 SAGA_COMPENSATION_PENDING.
 2. **Ký theo lượt**: kiểm quyền, thứ tự, toàn vẹn và proof như BR-A09/A10; simulator chậm trả 202 PENDING_PROVIDER để đối soát.
 3. **Saga S2 (lượt ký cuối)**: ghi chữ ký, niêm phong và yêu cầu kích hoạt cùng giao dịch. Kiểm snapshot đã đóng băng, dựng gói từ dữ liệu đó, chỉ thêm schema/document/signatures; không nạp lại điều khoản mới hay điền dữ liệu thay. Gói hợp lệ mới gọi ACTIVATE (body action/version và Idempotency-Key), ghi contract.activated vào outbox và hoàn tất phiên. Lỗi hạ tầng khi kích hoạt vẫn được thử lại.
-4. **Snapshot S2 hỏng**: lưu S2_BUILD_PACKAGE/FAILED (mã và đường dẫn trường), chuyển phiên CANCELLED, huỷ yêu cầu provider đang chờ, xoá yêu cầu kích hoạt và tạo COMPENSATE_S2/PENDING **cùng giao dịch**, kèm audit. Gửi UNLOCK bằng token đã lưu; thành công đánh COMPENSATED và xoá token, trả 409 CONTRACT_PACKAGE_INCOMPLETE. Nếu UNLOCK lỗi, trả 503 SAGA_COMPENSATION_PENDING; job thử lại nghĩa vụ này qua restart, không thử ACTIVATE lại, không coi là lỗi provider. Chữ ký và tài liệu đã niêm phong được giữ để kiểm toán, không sửa byte hay tự bỏ niêm phong. Khi contract đã AGREED thì hoàn tất nghĩa vụ S2 mà không gửi UNLOCK lần nữa.
+4. **Snapshot S2 hỏng**: lưu S2_BUILD_PACKAGE/FAILED (mã và đường dẫn trường), chuyển phiên CANCELLED, huỷ yêu cầu provider đang chờ, xoá yêu cầu kích hoạt và tạo COMPENSATE_S2/PENDING **cùng giao dịch**, kèm audit. Gửi UNLOCK qua route nội bộ bằng `x-signing-key`; thành công đánh COMPENSATED và xoá token, trả 409 CONTRACT_PACKAGE_INCOMPLETE. Nếu UNLOCK lỗi, trả 503 SAGA_COMPENSATION_PENDING; job thử lại nghĩa vụ này qua restart, không thử ACTIVATE lại, không coi là lỗi provider. Chữ ký và tài liệu đã niêm phong được giữ để kiểm toán, không sửa byte hay tự bỏ niêm phong. Khi contract đã AGREED thì hoàn tất nghĩa vụ S2 mà không gửi UNLOCK lần nữa.
 
 ## Dữ liệu sở hữu
 
@@ -50,7 +50,7 @@ commit** với mã theo luật ở mục 4 của `CLAUDE.md` (CI `pnpm check:doc
 | `signing-activations` | Yêu cầu kích hoạt S2 đang chờ sau khi đã lưu chữ ký cuối và niêm phong | nội bộ service |
 | `signing-requests` | Yêu cầu gửi nhà cung cấp ký, trạng thái `PENDING_PROVIDER` để đối soát | nội bộ service |
 | `verifications` | Kết quả xác minh chữ ký/chứng từ kèm bằng chứng (BR-A12) | nội bộ service |
-| `saga-log` | Nhật ký S1/S2; lỗi S2_BUILD_PACKAGE, nghĩa vụ COMPENSATE_S2 và hồ sơ `S1_RECOVERY` gồm trạng thái, hạn đối soát và dữ liệu hoàn tác tài liệu. Token chuyển tiếp được xoá khi hoàn tất | nội bộ service |
+| `saga-log` | Nhật ký S1/S2; lỗi S2_BUILD_PACKAGE, nghĩa vụ COMPENSATE_S2 và hồ sơ `S1_RECOVERY` gồm trạng thái, hạn đối soát và dữ liệu hoàn tác tài liệu. Không lưu JWT người dùng cho job nền | nội bộ service |
 | `outbox` | Sự kiện chờ phát (`contract.activated`, `evidence.verified`, `evidence.rejected`) | chassis |
 | `idempotency-keys` | Khoá idempotency cho lượt ký (`@Idempotent()`) | chassis |
 
@@ -113,7 +113,7 @@ Sửa và gửi lại yêu cầu PDF chính có SHA-256 khác với bản đang 
 - Nếu đã có tệp chính, S1 dùng tệp đó. Nếu chưa gắn tệp và snapshot hợp lệ, service dựng PDF từ điều khoản đã chốt. Kể cả SIGNING_DEMO_MODE=1 cũng không được thiếu snapshot; client không gửi contractSnapshot để thay thế dữ liệu contract.
 - Signing luôn yêu cầu xác nhận thiết bị cho ba phương thức ký số. USB Token dùng PIN demo `1234`, SmartCA duyệt yêu cầu trên ứng dụng mô phỏng, và MySign dùng OTP bốn chữ số trong hộp tin nhắn mô phỏng. Xác nhận mới phải kèm mã giao dịch. Yêu cầu hết hạn sau 5 phút và từ chối khi nhập sai mã 5 lần. Nút từ chối trên thiết bị hủy giao dịch xác nhận hiện tại. Thao tác từ chối hợp đồng dùng luồng rà soát riêng.
 - Khi chưa đặt `SIGNER_URL`, Signing lưu yêu cầu mô phỏng và đối soát sau khi người ký duyệt để tạo bằng chứng Ed25519. Khi đã đặt `SIGNER_URL`, bộ mô phỏng nhà cung cấp thực hiện xác nhận và tạo bằng chứng. Signing chỉ ghi nhận lượt đã ký sau khi kiểm tra bằng chứng và bản PDF.
-- Mock TV2 kiểm tra đúng schema `GET /contracts/{id}`, `GET /contracts/{id}/package`, `POST /contracts/{id}/transitions` (bắt buộc `version`, từ chối trường lạ như `sagaId`, lưu dấu `Idempotency-Key` cho khôi phục/bù trừ). TV1 và TV2 cần chốt xác thực nội bộ cho job thử lại sau khi token người dùng hết hạn.
+- Mock TV2 kiểm tra đúng schema `GET /contracts/{id}`, `GET /contracts/{id}/package`, `POST /contracts/{id}/transitions` (bắt buộc `version`, từ chối trường lạ như `sagaId`, lưu dấu `Idempotency-Key` cho khôi phục/bù trừ). Job dùng hai route nội bộ đã chốt trong HE_THONG.md §3.1.
 - Với `BUS_URL`, queue `signing.verifications` nhận `verification.requested` từ execution. Khóa theo ID sự kiện trong bản ghi job giúp nhận lại cùng message mà không tạo job thứ hai.
 - Yêu cầu `SIGNATURE` hoặc `CERTIFICATE` chỉ có `documentId` sẽ tự liên kết phiên ký của văn bản nếu người gọi có quyền. Overlay bật `SIGNING_VERIFY_SIMULATED_SESSIONS=1` để đối chiếu vân tay khóa với danh sách thu hồi mô phỏng `SIGNING_SIMULATED_REVOKED_KEYS_JSON` (mặc định trống) và kiểm thời điểm yêu cầu ký trong payload đã ký với thời điểm ký/niêm phong. Kết quả trả `timestampAt` trong chế độ `SIMULATED`. Chứng thư ngoài tiếp tục dùng bằng chứng riêng.
 - `VERIFICATION_FIXTURES_JSON` là bộ kết quả mô phỏng có khóa SHA-256, phục vụ kiểm thử chữ ký sai, hết hạn, thu hồi, dấu thời gian không hợp lệ và hóa đơn không tìm thấy. Khi thiếu bằng chứng xác minh, yêu cầu kiểm chữ ký/chứng thư/hóa đơn bị từ chối theo kết quả nghiệp vụ. Kết quả demo được đánh dấu `SIMULATED`. Kiểm toàn vẹn tệp được đánh dấu `CONTENT_ONLY`.
@@ -166,3 +166,13 @@ Những cơ chế mô phỏng giữ nguyên, không phải nguồn dữ liệu t
 
 Phiên làm việc không có Docker/daemon: chỉ kiểm thử và commit local, không push, không mở PR,
 không khẳng định lại E2E 10/10 hoặc trạng thái ruleSet tại execution. TV1 chạy stack/E2E từ máy có Docker.
+
+## Job nền không dùng JWT
+
+`signing.service.ts`: `contractCall` chuyển tiếp JWT cho lời gọi trực tiếp; khi không có JWT hoặc contract trả 401, đọc `GET /internal/signing/contracts/{id}` và chuyển `POST …/transitions` qua `CONTRACT_URL` với `x-signing-key: SIGNING_CONTRACT_KEY`. Chỉ ACTIVATE/UNLOCK được gọi bằng khóa; LOCK vẫn cần JWT. Giữ Idempotency-Key `${sagaId}:${action}` và đọc lại version, thử tối đa một lần khi VERSION_CONFLICT.
+
+`signing-requests`, `signing-activations`, S1_RECOVERY và COMPENSATE_S2 không lưu JWT. Các job bỏ qua token cũ trên bản ghi, chỉ dùng khóa; thiếu khóa hoặc khóa ngắn hơn 32 ký tự trả SIGNING_KEY_NOT_CONFIGURED, giữ activation/compensation PENDING để thử lại sau cấu hình hoặc restart. Phần snapshot và dữ liệu audit vẫn được giữ nguyên.
+
+`verifications.service.ts`: khi nhận `verification.requested`, lưu `requestedByUserId` từ `actor.id` của sự kiện (không lấy người nhận từ data). Job khôi phục phát `evidence.verified`/`evidence.rejected` với `data.recipientIds` là `[requestedByUserId]`, thiếu người nộp thì `[]`. Message lặp không đổi người nộp đã lưu.
+
+Kiểm thử `background-transitions.test.mjs` kiểm route/key, fallback 401, giới hạn retry, saga key, thông báo cả hai kết quả và actor vắng; `package-integrity.test.mjs` kiểm thiếu khóa giữ activation qua restart và không ghi token.

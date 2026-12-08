@@ -5,6 +5,9 @@ info:
   description: >
     Document vault (SHA-256), ordered signing sessions (Saga S1/S2), simulated remote signing
     provider integration, evidence/signature verification, and public hash verification.
+    Background ACTIVATE/UNLOCK calls use SIGNING_CONTRACT_KEY on the internal contract API
+    without storing caller JWTs. Evidence result events notify the actor of verification.requested
+    using data.recipientIds (empty when the source event has no actor).
     Success bodies use `{ success: true, data, requestId }`; errors use RFC 9457
     `application/problem+json` with `code`.
 servers:
@@ -20,6 +23,11 @@ tags:
   - name: verifications
   - name: public
   - name: audit-attestations
+# Background contract calls go directly to CONTRACT_URL/api/v1/internal/signing/contracts/{id}
+# (GET) and /transitions (POST, ACTIVATE/UNLOCK only) using x-signing-key/SIGNING_CONTRACT_KEY.
+# Jobs persist no caller JWT. A missing key keeps durable work pending for retry.
+# evidence.verified and evidence.rejected data.recipientIds contain the original
+# verification.requested actor.id, or [] if absent, including resumed jobs.
 paths:
   /internal/audit/attestations:
     post:

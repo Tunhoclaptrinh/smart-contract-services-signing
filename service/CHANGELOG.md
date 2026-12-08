@@ -1,5 +1,12 @@
 # Changelog — signing
 
+## 2026-12-08
+
+- Use internal contract reads and ACTIVATE/UNLOCK routes with SIGNING_CONTRACT_KEY for background jobs and expired caller sessions; retain the saga idempotency key and single version retry.
+- Stop persisting user JWTs in signing recovery, provider requests, activations and compensation; keep pending work when the pair key is unavailable.
+- Notify the original verification.requested actor after evidence verification, including jobs resumed after restart.
+
+
 ## Chưa phát hành
 
 - Lưu tên hiển thị của người ký từ danh bạ Identity khi lập phiên, để nhà cung cấp xem tên mà không cần quyền tra danh bạ.

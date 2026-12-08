@@ -72,6 +72,7 @@ beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), "signing-package-"));
   Object.assign(process.env, {
     DATA_DIR: dir,
+    SIGNING_CONTRACT_KEY: "test-signing-contract-key-00000000001",
     STORAGE_DRIVER: "file",
     REPO_ROOT: fileURLToPath(new URL("../..", import.meta.url)),
     TRUST_DIR: join(dir, "trust"),
@@ -435,4 +436,50 @@ test("remote signing does not turn a pending S2 compensation into a provider req
   await signing.reconcileOnce();
   assert.equal(state, "AGREED");
   assert.ok(!calls.includes("ACTIVATE"));
+});
+
+test("missing pair key keeps activation durable without persisting user tokens, then restart completes it", async () => {
+  const session = await signing.createSession(
+    {
+      contractId: id,
+      signers: [
+        {
+          stepNo: 1,
+          signerUserId: actor.id,
+          party: "BUYER",
+          organizationId: "B010",
+        },
+      ],
+    },
+    actor,
+    "caller-token",
+  );
+  const key = process.env.SIGNING_CONTRACT_KEY;
+  delete process.env.SIGNING_CONTRACT_KEY;
+  try {
+    await confirmTokenSigning(session.id, "pending-no-key");
+    assert.equal(state, "SIGNING");
+    const pending = await repo.list("signing-activations");
+    assert.equal(pending.length, 1);
+    for (const collection of [
+      "saga-log",
+      "signing-activations",
+      "signing-requests",
+    ])
+      assert.ok(
+        (await repo.list(collection)).every((row) => row.token === undefined),
+      );
+  } finally {
+    process.env.SIGNING_CONTRACT_KEY = key;
+  }
+  const restartedRepo = new Repository();
+  await restartedRepo.init();
+  const restarted = new SigningService(
+    restartedRepo,
+    new DocumentsService(restartedRepo),
+  );
+  await restarted.reconcileOnce();
+  assert.equal(state, "ACTIVE");
+  assert.equal((await restartedRepo.list("signing-activations")).length, 0);
+  await restartedRepo.onModuleDestroy();
 });

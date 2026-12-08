@@ -97,7 +97,6 @@ export interface SigningRequestRecord extends RecordEntity {
   transactionId: string | null;
   idempotencyKey: string;
   actor: Actor;
-  token?: string;
   deviceApproval?: boolean;
   confirmationMode?: DeviceConfirmationMode;
   localChallenge?: LocalDeviceChallenge;
@@ -302,7 +301,6 @@ function isVersionConflictError(error: unknown): boolean {
 interface PendingActivation extends RecordEntity {
   sessionId: string;
   actor: Actor;
-  token?: string;
 }
 
 interface SigningRecovery extends RecordEntity {
@@ -314,7 +312,6 @@ interface SigningRecovery extends RecordEntity {
   documentId?: string;
   createdInSaga?: boolean;
   previousContractId?: string | null;
-  token?: string;
 }
 
 interface SimulatorTransaction {
@@ -399,13 +396,51 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  private getContract(contractId: string, token?: string) {
-    if (!process.env.CONTRACT_URL) {
+  /** Foreground calls forward JWT; jobs and expired sessions use the internal pair key. */
+  private async contractCall<T>(
+    method: "GET" | "POST",
+    path: string,
+    token?: string,
+    options: { body?: unknown; idempotencyKey?: string } = {},
+  ): Promise<T> {
+    if (!process.env.CONTRACT_URL)
       throw new ServiceUnavailableException("CONTRACT_SERVICE_NOT_CONFIGURED");
+    if (token) {
+      try {
+        return await this.contractClient.call<T>(method, `/contracts/${path}`, {
+          ...options,
+          token,
+        });
+      } catch (error) {
+        if (!(error instanceof HttpException) || error.getStatus() !== 401)
+          throw error;
+      }
     }
-    return this.contractClient.get<ContractApiView>(
-      `/contracts/${encodeURIComponent(contractId)}`,
-      { token },
+    const key = process.env.SIGNING_CONTRACT_KEY;
+    if (!key || key.length < 32)
+      throw new ServiceUnavailableException("SIGNING_KEY_NOT_CONFIGURED");
+    if (
+      method === "POST" &&
+      !["ACTIVATE", "UNLOCK"].includes(
+        String((options.body as { action?: string })?.action),
+      )
+    )
+      throw new ForbiddenException("SIGNING_ACTION_FORBIDDEN");
+    return this.contractClient.call<T>(
+      method,
+      `/internal/signing/contracts/${path}`,
+      {
+        ...options,
+        headers: { "x-signing-key": key },
+      },
+    );
+  }
+
+  private getContract(contractId: string, token?: string) {
+    return this.contractCall<ContractApiView>(
+      "GET",
+      encodeURIComponent(contractId),
+      token,
     );
   }
 
@@ -423,11 +458,12 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
     for (let attempt = 0; attempt < 2; attempt++) {
       const current = await this.getContract(contractId, token);
       try {
-        return await this.contractClient.post<ContractApiView>(
-          `/contracts/${encodedId}/transitions`,
+        return await this.contractCall<ContractApiView>(
+          "POST",
+          `${encodedId}/transitions`,
+          token,
           {
             body: { action: mappedAction, version: current.version },
-            token,
             idempotencyKey: `${sagaId}:${action}`,
           },
         );
@@ -665,7 +701,6 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
       step: "S1_RECOVERY",
       status: "ACTIVE",
       retryAfter: Date.now() + this.recoveryDelayMs,
-      token,
       version: 1,
       createdAt: startedAt,
       updatedAt: startedAt,
@@ -892,7 +927,6 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
       pending.contractId,
       "COMPENSATE_SIGNING",
       sagaId,
-      pending.token,
     );
     await this.finishRecovery(sagaId, "COMPENSATED");
   }
@@ -1298,7 +1332,6 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
           transactionId: tx.id,
           idempotencyKey,
           actor,
-          token,
           deviceApproval: true,
           confirmationMode,
         });
@@ -1327,7 +1360,6 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
             transactionId: null,
             idempotencyKey,
             actor,
-            token,
             deviceApproval: true,
             confirmationMode,
           });
@@ -1357,7 +1389,6 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
         transactionId: null,
         idempotencyKey,
         actor,
-        token,
         deviceApproval: true,
         confirmationMode,
         localChallenge: {
@@ -1401,7 +1432,6 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
     transactionId: string | null;
     idempotencyKey: string;
     actor: Actor;
-    token?: string;
     deviceApproval?: boolean;
     confirmationMode?: DeviceConfirmationMode;
     localChallenge?: LocalDeviceChallenge;
@@ -1517,7 +1547,7 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
       decision?: "APPROVE" | "REJECT";
     },
     actor: Actor,
-    token?: string,
+    _token?: string,
   ) {
     const request = await this.getDeviceRequest(id, step, actor);
     if (
@@ -1555,7 +1585,7 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
           return "DEVICE_CODE_INVALID";
         }
         challenge.approved = true;
-        if (token) pending.token = token;
+        delete pending.token;
         return null;
       });
       if (error === "DEVICE_CODE_INVALID")
@@ -1579,7 +1609,7 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
         (entry) =>
           entry.id === request.id && entry.status === "PENDING_PROVIDER",
       );
-      if (pending && token) pending.token = token;
+      if (pending) delete pending.token;
     });
     return { status: "APPROVED" };
   }
@@ -1717,7 +1747,6 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
       req.method,
       proof,
       req.actor,
-      req.token,
     );
     await this.repo.mutate("signing-requests", (items) => {
       const row = items.find(
@@ -1807,7 +1836,6 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
             id: s.id,
             sessionId: s.id,
             actor,
-            token,
             version: 1,
             createdAt: signedAt,
             updatedAt: signedAt,
@@ -1819,18 +1847,23 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
       [auditEntry("SIGN_STEP", "signing", sessionId, actor)],
     );
     if (!activation) return updatedSession;
-    return this.activateSignedSession(activation).catch((error: Error) => {
-      if (
-        hasErrorCode(error, "CONTRACT_PACKAGE_INCOMPLETE") ||
-        hasErrorCode(error, "SAGA_COMPENSATION_PENDING")
-      )
-        throw error;
-      this.log.warn(`Pending activation for ${sessionId}: ${error.message}`);
-      return updatedSession;
-    });
+    return this.activateSignedSession(activation, token).catch(
+      (error: Error) => {
+        if (
+          hasErrorCode(error, "CONTRACT_PACKAGE_INCOMPLETE") ||
+          hasErrorCode(error, "SAGA_COMPENSATION_PENDING")
+        )
+          throw error;
+        this.log.warn(`Pending activation for ${sessionId}: ${error.message}`);
+        return updatedSession;
+      },
+    );
   }
 
-  private async activateSignedSession(activation: PendingActivation) {
+  private async activateSignedSession(
+    activation: PendingActivation,
+    token?: string,
+  ) {
     const session = await this.getSession(activation.sessionId);
     if (session.status === "COMPLETED") return session;
     if (session.status === "CANCELLED")
@@ -1847,7 +1880,7 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
       session.contractId,
       "ACTIVATE",
       session.sagaId,
-      activation.token,
+      token,
     );
     let updated = session;
     await this.repo.transact(
@@ -1894,17 +1927,13 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
   private async retryCompensation(row: RecordEntity) {
     const current =
       row.step === "COMPENSATE_S2"
-        ? await this.getContract(
-            String(row.contractId),
-            typeof row.token === "string" ? row.token : undefined,
-          )
+        ? await this.getContract(String(row.contractId))
         : undefined;
     if (current?.state !== "AGREED")
       await this.transitionContract(
         String(row.contractId),
         "COMPENSATE_SIGNING",
         String(row.sagaId),
-        typeof row.token === "string" ? row.token : undefined,
       );
     await this.repo.mutate("saga-log", (items) => {
       const target = items.find((item) => item.id === row.id);
@@ -1968,7 +1997,6 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
           step: "COMPENSATE_S2",
           status: "PENDING",
           detail,
-          token: activation.token,
           version: 1,
           createdAt: now,
           updatedAt: now,

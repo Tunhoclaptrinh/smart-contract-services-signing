@@ -43,6 +43,7 @@ export interface VerificationRecord extends RecordEntity {
   status: "VERIFYING" | "VERIFIED" | "REJECTED";
   organizationId: string;
   reason?: string | null;
+  requestedByUserId?: string;
   evidence?: {
     checkedAt: string;
     contentIntact: boolean;
@@ -138,6 +139,8 @@ export class VerificationsService implements OnModuleInit, OnModuleDestroy {
         id,
         documentId,
         evidenceId,
+        requestedByUserId:
+          typeof event.actor?.id === "string" ? event.actor.id : undefined,
         signingSessionId: null,
         kind: kind as VerificationKind,
         organizationId: event.organizationId,
@@ -403,6 +406,9 @@ export class VerificationsService implements OnModuleInit, OnModuleDestroy {
           },
           data: {
             evidenceId: target.evidenceId,
+            recipientIds: target.requestedByUserId
+              ? [target.requestedByUserId]
+              : [],
             verificationId: target.id,
             ...(reason ? { reason } : {}),
           },
