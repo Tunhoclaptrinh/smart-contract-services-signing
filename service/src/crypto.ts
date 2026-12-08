@@ -1,5 +1,7 @@
 import {
   createHash,
+  createHmac,
+  createPrivateKey,
   createPublicKey,
   generateKeyPairSync,
   sign,
@@ -44,6 +46,29 @@ function localKeyPath(subject: string): string {
 
 /** Demo key store, separate from the workflow database. Exported proofs contain public keys only. */
 export function localKey(subject: string) {
+  const master = process.env.SIGNING_LOCAL_MASTER_KEY;
+  if (master) {
+    const bytes = Buffer.from(master, "base64");
+    if (bytes.length !== 32)
+      throw new Error("INVALID_SIGNING_LOCAL_MASTER_KEY");
+    // A stable, domain-separated seed gives each demo signer a distinct key across redeploys.
+    const seed = createHmac("sha256", bytes)
+      .update(`scw:local-ed25519:v1:${subject}`)
+      .digest();
+    const key = createPrivateKey({
+      key: Buffer.concat([
+        Buffer.from("302e020100300506032b657004220420", "hex"),
+        seed,
+      ]),
+      type: "pkcs8",
+      format: "der",
+    });
+    const privateKey = key.export({ type: "pkcs8", format: "pem" }).toString();
+    const publicKey = createPublicKey(key)
+      .export({ type: "spki", format: "pem" })
+      .toString();
+    return { privateKey, publicKey, keyFingerprint: sha256(publicKey) };
+  }
   const keyPath = localKeyPath(subject);
   mkdirSync(dirname(keyPath), { recursive: true, mode: 0o700 });
   let privateKey: string;
@@ -119,10 +144,9 @@ export function verifySignerProof(proof: LocalProof, signerUserId: string) {
   }
   if (proof.provider !== "LOCAL_ED25519") return false;
   try {
-    const registeredKey = readFileSync(
-      localKeyPath(`signer:${signerUserId}`),
-      "utf8",
-    );
+    const registeredKey = process.env.SIGNING_LOCAL_MASTER_KEY
+      ? localKey(`signer:${signerUserId}`).privateKey
+      : readFileSync(localKeyPath(`signer:${signerUserId}`), "utf8");
     const publicKey = createPublicKey(registeredKey)
       .export({ type: "spki", format: "pem" })
       .toString();

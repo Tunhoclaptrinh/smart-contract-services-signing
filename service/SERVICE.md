@@ -23,7 +23,8 @@ commit** với mã theo luật ở mục 4 của `CLAUDE.md` (CI `pnpm check:doc
 | `crypto.ts` | Băm SHA-256, tạo và kiểm chứng chữ ký Ed25519 (`LocalSigningProvider`), canonical JSON |
 | `multipart.ts` | Đọc `multipart/form-data` không phụ thuộc ngoài, kiểm giới hạn kích thước |
 | `documents.controller.ts` | Tải tài liệu, đọc metadata và nội dung, lưu vị trí ký |
-| `documents.service.ts` | Kho tệp SHA-256, lưu vị trí theo trang, kiểm giới hạn PDF, đóng băng văn bản |
+| `documents.service.ts` | Metadata/quyền tài liệu, kiểm SHA-256, vị trí theo trang, giới hạn PDF và đóng băng văn bản |
+| `document-blob-store.ts` | Bytes bất biến ở file hoặc PostgreSQL bytea, pool riêng và vòng đời đóng store |
 | `contract-pdf.ts` | Dựng PDF A4 có tiếng Việt từ snapshot, in release bộ luật và ghi tên hai bên/release trong metadata của PDF |
 | `signing.controller.ts` | Chuẩn bị và tạo phiên, xem phiên, ký theo lượt và xác nhận thiết bị |
 | `signing.service.ts` | Kiểm gói contract trước LOCK và khi kích hoạt, từ chối dữ liệu thiếu, lưu bù trừ S2 bền; điều phối Saga S1 + bù trừ ngược, ký theo thứ tự (BR-A09, A10), gọi simulator (3 s + circuit breaker), đối soát `PENDING_PROVIDER`, kích hoạt + phát `contract.activated` (S2) |
@@ -190,3 +191,24 @@ Web và Execution đã dùng ba route dưới đây, nhưng Signing trước đ�
 `documents.evidence` giữ `{milestoneId, eventType, signerId}` cùng bản ghi upload và audit. `contractId` lấy từ Execution, `signerId` lấy từ actor; bỏ qua dữ kiện tự khai về người, bên, mục đích tài liệu. Luôn EVIDENCE, không thay quyền tải PRIMARY/APPENDIX. Không lưu JWT. `EXECUTION_URL` do compose cấp; không gọi database của Execution.
 
 Nguồn đối chiếu: CodeCash `evidence-documents.ts`/`evidence-store.ts` kiểm scope trước gắn chứng từ và kiểm lại băm khi đọc (BR-A10, BR-B03); BTL tách bước tải tệp và gắn sự kiện nên receipt ghim thêm mốc, loại và actor. Test HTTP `evidence-documents.test.mjs` kiểm thành công, giả mạo body, sai mốc/người/bên, đọc giữa hai bên và không mở quyền upload hợp đồng chính.
+
+## Triển khai không có ổ đĩa bền vững
+
+`DOCUMENT_STORAGE_DRIVER=postgres` lưu bytes bất biến trong `PG_SCHEMA.document_blobs`
+(`bytea`, cùng database Signing); mặc định `file` giữ cách lưu local/volume hiện có.
+`document-blob-store.ts` phụ trách put/get/đóng pool; `DocumentsService` vẫn kiểm quyền và SHA-256
+trước khi dùng tài liệu (BR-A11). Bản ghi metadata và bytes được ghi thành hai bước như kho file;
+lỗi metadata có thể để lại blob mồ côi, chưa có tác vụ GC. Không dùng kho bytea này cho thư viện
+tệp lớn; trên Neon Free cần theo dõi dung lượng database.
+
+`SIGNING_LOCAL_MASTER_KEY` là 32 byte ngẫu nhiên, base64, cấu hình một lần và giữ qua redeploy.
+HMAC có domain/subject riêng dẫn xuất seed Ed25519 khác nhau cho từng chủ thể. Đây vẫn là
+provider ký mô phỏng `LOCAL_ED25519`; không đổi thành chữ ký CA thương mại. Không cấu hình
+biến này thì giữ kho khóa file hiện có.
+
+`AUDIT_ATTESTATION_PRIVATE_KEY` nhận PEM Ed25519 (hỗ trợ `\n`), dùng thay tệp khóa trên cloud.
+Public key của khóa đang cấu hình có thể tra lại khi cache đĩa mất. Cần giữ và sao lưu khóa;
+xoay khóa cần giữ các public key lịch sử ở kho bền vững trước khi bỏ khóa cũ.
+
+Kiểm thử `service/test/cloud-storage.test.mjs`: file bất biến/path traversal, khóa theo signer
+sống qua đĩa rỗng, attest qua cache mất và PostgreSQL thật qua đóng/mở lại store.
