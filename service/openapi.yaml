@@ -29,6 +29,63 @@ tags:
 # evidence.verified and evidence.rejected data.recipientIds contain the original
 # verification.requested actor.id, or [] if absent, including resumed jobs.
 paths:
+  /documents/evidence:
+    post:
+      tags: [documents]
+      summary: Upload an evidence file bound to a milestone and its submitting actor
+      description: Requires evidence:submit. Execution authorizes the caller, open milestone and event type before the file is stored. Purpose is always EVIDENCE; contractId comes from Execution and signerId from the authenticated actor. Caller JWT is forwarded and never stored.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, milestoneId, eventType]
+              properties:
+                file: { type: string, format: binary }
+                milestoneId: { type: string, maxLength: 2000 }
+                eventType: { type: string, pattern: "^[A-Z][A-Z0-9_]{1,59}$" }
+      responses:
+        "201":
+          {
+            description: Document envelope including id,
+            name,
+            sha256,
+            mediaType,
+            contractId and evidence binding milestoneId/eventType/signerId,
+          }
+        "400": { description: FILE_REQUIRED or INVALID_EVIDENCE_SCOPE }
+        "403": { description: PERMISSION_DENIED or NOT_AUTHORIZED_PARTY }
+        "409": { description: MILESTONE_LOCKED or CONTRACT_CLOSED }
+        "413": { description: FILE_TOO_LARGE }
+        "415": { description: UNSUPPORTED_MEDIA_TYPE }
+        "503":
+          { description: Execution unavailable or EXECUTION_URL unconfigured }
+  /documents/{id}/evidence-upload:
+    get:
+      tags: [documents]
+      summary: Read the bound receipt as the original evidence submitter
+      description: Requires evidence:submit and the stored submitting actor. Used by Execution to verify the contract, milestone, event, actor and SHA-256 before submission.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Document envelope with evidence binding }
+        "403": { description: PERMISSION_DENIED or DOCUMENT_ACCESS_DENIED }
+        "404": { description: DOCUMENT_NOT_FOUND }
+  /documents/{id}/evidence-content:
+    get:
+      tags: [documents]
+      summary: Download evidence bytes after Execution verifies milestone visibility
+      description: Requires contracts:read. Execution verifies this caller JWT against the stored milestone; its contract must match the document binding. The stored bytes are checked against SHA-256.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Binary file, no-store, ETag with SHA-256 }
+        "403": { description: PERMISSION_DENIED or Execution access denied }
+        "404": { description: DOCUMENT_NOT_FOUND or inaccessible milestone }
+        "409": { description: DOCUMENT_CHANGED }
+        "503":
+          { description: Execution unavailable or EXECUTION_URL unconfigured }
   /internal/audit/attestations:
     post:
       tags: [audit-attestations]

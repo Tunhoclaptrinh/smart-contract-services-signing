@@ -1,6 +1,7 @@
 import { auditEntry } from "./audit";
 import {
   BadRequestException,
+  BadGatewayException,
   ConflictException,
   ForbiddenException,
   Inject,
@@ -14,6 +15,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import {
   Repository,
+  ServiceClient,
   type Actor,
   type RecordEntity,
   type ContractPackageV1,
@@ -51,6 +53,7 @@ export interface DocumentRecord extends RecordEntity {
   sealedAt: string | null;
   signaturePositions?: SignaturePosition[];
   cancelled?: boolean;
+  evidence?: { milestoneId: string; eventType: string; signerId: string };
 }
 
 export async function checkPdfSignaturePages(
@@ -120,6 +123,7 @@ export class DocumentsService {
     file: UploadedFilePart | undefined,
     fields: Record<string, string>,
     actor: Actor,
+    evidence?: DocumentRecord["evidence"],
   ): Promise<DocumentRecord> {
     if (!file) throw new BadRequestException("FILE_REQUIRED");
     if (file.size > DOCUMENT_MAX_BYTES) {
@@ -151,6 +155,7 @@ export class DocumentsService {
       organizationId: actor.organizationId,
       sha256: digest,
       purpose,
+      ...(evidence ? { evidence } : {}),
       size: file.size,
       mediaType: detected.mediaType,
       kind: detected.kind,
@@ -172,6 +177,59 @@ export class DocumentsService {
       auditEntry("UPLOAD_DOCUMENT", "documents", id, actor),
     );
     return record;
+  }
+
+  /** Bind an evidence upload to Execution's authoritative actor/milestone/type scope. */
+  async uploadEvidence(
+    file: UploadedFilePart | undefined,
+    fields: Record<string, string>,
+    actor: Actor,
+    token: string,
+  ) {
+    if (!file) throw new BadRequestException("FILE_REQUIRED");
+    const { milestoneId, eventType } = fields;
+    if (
+      !milestoneId?.trim() ||
+      milestoneId.length > 2000 ||
+      !/^[A-Z][A-Z0-9_]{1,59}$/.test(eventType ?? "")
+    )
+      throw new BadRequestException("INVALID_EVIDENCE_SCOPE");
+    const scope = await ServiceClient.fromEnv("execution").get<{
+      contractId: string;
+    }>(
+      `/milestones/${encodeURIComponent(milestoneId)}/evidence-upload/${encodeURIComponent(eventType)}`,
+      { token },
+    );
+    if (typeof scope.contractId !== "string" || !scope.contractId)
+      throw new BadGatewayException("INVALID_EVIDENCE_SCOPE");
+    return this.upload(
+      file,
+      { purpose: "EVIDENCE", contractId: scope.contractId },
+      actor,
+      { milestoneId, eventType, signerId: actor.id },
+    );
+  }
+
+  async evidenceUpload(id: string, actor: Actor) {
+    const row = await this.get(id, actor);
+    if (row.purpose !== "EVIDENCE" || row.evidence?.signerId !== actor.id)
+      throw new NotFoundException("DOCUMENT_NOT_FOUND");
+    return row;
+  }
+
+  async evidenceContent(id: string, token: string) {
+    const row = await this.get(id);
+    if (row.purpose !== "EVIDENCE" || !row.evidence)
+      throw new NotFoundException("DOCUMENT_NOT_FOUND");
+    // Execution checks membership and tenant scope using this caller's JWT, including buyers.
+    const milestone = await ServiceClient.fromEnv("execution").get<{
+      contractId: string;
+    }>(`/milestones/${encodeURIComponent(row.evidence.milestoneId)}`, {
+      token,
+    });
+    if (milestone.contractId !== row.contractId)
+      throw new NotFoundException("DOCUMENT_NOT_FOUND");
+    return this.readVerifiedContent(id);
   }
 
   async get(id: string, actor?: Actor): Promise<DocumentRecord> {
