@@ -2,6 +2,7 @@
 
 Mỗi bước dựng phần nền ghi một mục; mới nhất ở trên.
 
+- **feat(contracts): let company admins manage their templates** — `permissions.json` cấp `ORG_ADMIN` (phạm vi `org`) quyền đọc, tạo, sửa, xoá `contract-templates` và `milestone-templates`, đúng bản contract đang dùng (contract#26); identity cấp quyền theo ma trận này nên mọi repo cần kéo `base`
 - **feat(nest-common,contracts): carry the milestone evaluation terms in the signed package** — `ContractPackageV1` có thêm `contract.autoReleaseAllowed` và bảy trường của mốc (`ruleScope`, `requiredCondition`, `conditionLogic`, `invoiceRequired`, `approvalRequired`, `approvalQuorum`, `holdOnOpenDispute`, như cột của `milestones.csv`), đều tuỳ chọn để gói cũ vẫn hợp lệ; `withEvaluationTerms()` điền chúng theo luật CodeCash (`factory.ts`, `drafts.ts`) trước khi gói được chốt và ký, nên execution gửi decision dữ kiện đã ký thay vì tự suy ra; cập nhật `contract-package.v1.json`, `MODULES.md`, test `events.test.mjs`
 - **docs(base): service keys between services** — `docs/HE_THONG.md` §3.1: một khoá cho mỗi cặp bên gọi → bên nhận, header `x-<bên gọi>-key`, gateway bỏ header này từ ngoài, việc từng khoá được làm, luật so khoá và không dùng lại JWT người dùng cho job nền
 
