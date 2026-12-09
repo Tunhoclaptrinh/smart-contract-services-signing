@@ -171,7 +171,7 @@ không khẳng định lại E2E 10/10 hoặc trạng thái ruleSet tại execut
 
 ## Job nền không dùng JWT
 
-`signing.service.ts`: `contractCall` chuyển tiếp JWT cho lời gọi trực tiếp; khi không có JWT hoặc contract trả 401, đọc `GET /internal/signing/contracts/{id}` và chuyển `POST …/transitions` qua `CONTRACT_URL` với `x-signing-key: SIGNING_CONTRACT_KEY`. Chỉ ACTIVATE/UNLOCK được gọi bằng khóa; LOCK vẫn cần JWT. Giữ Idempotency-Key `${sagaId}:${action}` và đọc lại version, thử tối đa một lần khi VERSION_CONFLICT.
+`signing.service.ts`: `contractCall` chuyển tiếp JWT cho lời gọi trực tiếp; khi không có JWT hoặc contract trả 401, đọc `GET /internal/signing/contracts/{id}` qua `CONTRACT_URL` với `x-signing-key: SIGNING_CONTRACT_KEY`. `LOCK` (mở phiên ký) đi bằng JWT của người mở phiên; `ACTIVATE` (đủ chữ ký) và `UNLOCK` (bù trừ) **luôn** đi `POST /internal/signing/contracts/{id}/transitions` bằng khóa, kể cả khi có JWT, vì contract từ chối hai hành động này trên route công khai (403 `SIGNING_ACTION_FORBIDDEN`): chỉ signing biết mọi chữ ký đã đủ. Giữ Idempotency-Key `${sagaId}:${action}` và đọc lại version, thử tối đa một lần khi VERSION_CONFLICT.
 
 `signing-requests`, `signing-activations`, S1_RECOVERY và COMPENSATE_S2 không lưu JWT. Các job bỏ qua token cũ trên bản ghi, chỉ dùng khóa; thiếu khóa hoặc khóa ngắn hơn 32 ký tự trả SIGNING_KEY_NOT_CONFIGURED, giữ activation/compensation PENDING để thử lại sau cấu hình hoặc restart. Phần snapshot và dữ liệu audit vẫn được giữ nguyên.
 
