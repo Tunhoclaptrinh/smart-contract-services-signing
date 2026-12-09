@@ -1,6 +1,49 @@
 import { ConflictException } from "@nestjs/common";
-import pg from "pg";
+import { DataSource, EntitySchema, type EntityManager } from "typeorm";
 import type { RecordEntity } from "./types";
+
+interface StoredRecord {
+  collection: string;
+  id: string;
+  version: number;
+  ord: string;
+  doc: object;
+}
+interface StoredAudit {
+  seq: string;
+  id: string;
+  hash: string;
+  prevHash: string;
+  recordedAt: Date;
+  doc: object;
+}
+const recordEntity = new EntitySchema<StoredRecord>({
+  name: "StoredRecord",
+  tableName: "records",
+  columns: {
+    collection: { type: "text", primary: true },
+    id: { type: "text", primary: true },
+    version: { type: "integer" },
+    ord: { type: "bigint", generated: "increment" },
+    doc: { type: "json" },
+  },
+});
+const auditEntity = new EntitySchema<StoredAudit>({
+  name: "StoredAudit",
+  tableName: "audit_log",
+  columns: {
+    seq: { type: "bigint", primary: true },
+    id: { type: "text", unique: true },
+    hash: { type: "text" },
+    prevHash: { name: "prev_hash", type: "text" },
+    recordedAt: {
+      name: "recorded_at",
+      type: "timestamptz",
+      default: () => "now()",
+    },
+    doc: { type: "json" },
+  },
+});
 
 /**
  * PostgreSQL storage (STORAGE_DRIVER=postgres, DATABASE_URL). Idea and triggers adapted from the
@@ -12,14 +55,21 @@ import type { RecordEntity } from "./types";
  * store lives in its own schema; a demo reset renames the schema aside, chain and all.
  */
 export class PostgresStore {
-  private pool: pg.Pool;
+  private source: DataSource;
   constructor(
     url: string,
     private schema = process.env.PG_SCHEMA ?? "app",
   ) {
     if (!/^[a-z_][a-z0-9_]{0,40}$/.test(schema))
       throw new Error("PG_SCHEMA must be a plain lower-case identifier");
-    this.pool = new pg.Pool({ connectionString: url, max: 5 });
+    this.source = new DataSource({
+      type: "postgres",
+      url,
+      schema,
+      entities: [recordEntity, auditEntity],
+      synchronize: false,
+      extra: { max: 5 },
+    });
   }
   private get s() {
     return `"${this.schema}"`;
@@ -27,8 +77,9 @@ export class PostgresStore {
 
   /** Creates the schema, tables, indexes and guards when missing; safe to run on every start. */
   async init() {
+    if (!this.source.isInitialized) await this.source.initialize();
     const s = this.s;
-    await this.pool.query(`
+    await this.source.query(`
       CREATE SCHEMA IF NOT EXISTS ${s};
       CREATE TABLE IF NOT EXISTS ${s}.records (
         collection text NOT NULL,
@@ -107,143 +158,137 @@ export class PostgresStore {
 
   /** Round trip to the database, for readiness checks. */
   async ping() {
-    await this.pool.query("SELECT 1");
+    await this.source.query("SELECT 1");
   }
-  async list(resource: string, client: pg.PoolClient | pg.Pool = this.pool) {
+  async list(resource: string, manager: EntityManager = this.source.manager) {
     if (resource === "audit")
       return (
-        await client.query(`SELECT doc FROM ${this.s}.audit_log ORDER BY seq`)
-      ).rows.map((row) => row.doc as RecordEntity);
+        await manager.getRepository(auditEntity).find({ order: { seq: "ASC" } })
+      ).map((row) => row.doc as RecordEntity);
     return (
-      await client.query(
-        `SELECT doc FROM ${this.s}.records WHERE collection = $1 ORDER BY ord`,
-        [resource],
-      )
-    ).rows.map((row) => row.doc as RecordEntity);
+      await manager.getRepository(recordEntity).find({
+        where: { collection: resource },
+        order: { ord: "ASC" },
+      })
+    ).map((row) => row.doc as RecordEntity);
   }
 
   /** The last sealed entry, the one a new entry links to. */
-  async head(client: pg.PoolClient | pg.Pool = this.pool) {
-    const { rows } = await client.query(
-      `SELECT doc FROM ${this.s}.audit_log ORDER BY seq DESC LIMIT 1`,
-    );
-    return rows[0]?.doc as RecordEntity | undefined;
+  async head(manager: EntityManager = this.source.manager) {
+    const [row] = await manager.getRepository(auditEntity).find({
+      order: { seq: "DESC" },
+      take: 1,
+    });
+    return row?.doc as RecordEntity | undefined;
   }
 
-  /**
-   * One transaction for a whole write. The advisory lock makes writers of every API instance take
-   * turns, so the chain gets one entry per position and a handler sees the previous write.
-   */
-  async transaction<T>(fn: (client: pg.PoolClient) => Promise<T>): Promise<T> {
-    const client = await this.pool.connect();
-    try {
-      await client.query("BEGIN");
-      await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+  /** One ORM transaction and advisory lock for records, outbox and sealed audit entries. */
+  async transaction<T>(fn: (manager: EntityManager) => Promise<T>): Promise<T> {
+    return this.source.transaction(async (manager) => {
+      await manager.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
         `sc:${this.schema}`,
       ]);
-      const result = await fn(client);
-      await client.query("COMMIT");
-      return result;
-    } catch (error) {
-      await client.query("ROLLBACK").catch(() => {});
-      throw error;
-    } finally {
-      client.release();
-    }
+      return fn(manager);
+    });
   }
 
-  /** Writes the difference between `before` and `after` of one collection, checking versions. */
+  /** Writes only the differences, with explicit optimistic version checks. */
   async apply(
-    client: pg.PoolClient,
+    manager: EntityManager,
     collection: string,
     before: RecordEntity[],
     after: RecordEntity[],
   ) {
+    const repository = manager.getRepository(recordEntity);
     const old = new Map(before.map((row) => [row.id, row]));
     const kept = new Set(after.map((row) => row.id));
-    const inserts: unknown[] = [];
-    const updates: unknown[] = [];
+    // Bound batches keep large evaluations within PostgreSQL's parameter limit and avoid one
+    // database round trip per row. Every update/delete still checks the version that was read.
+    const batchSize = 500;
+    const deletes = before.filter((row) => !kept.has(row.id));
+    for (let offset = 0; offset < deletes.length; offset += batchSize) {
+      const batch = deletes.slice(offset, offset + batchSize);
+      const result = await repository.delete(
+        batch.map((row) => ({
+          collection,
+          id: row.id,
+          version: Number(row.version ?? 0),
+        })),
+      );
+      if (result.affected !== batch.length)
+        throw new ConflictException("VERSION_CONFLICT");
+    }
+    const inserts: Omit<StoredRecord, "ord">[] = [];
+    const updates: { row: RecordEntity; previous: RecordEntity }[] = [];
     for (const row of after) {
       const previous = old.get(row.id);
       if (!previous)
         inserts.push({
+          collection,
           id: row.id,
           version: Number(row.version ?? 0),
           doc: row,
         });
       else if (JSON.stringify(previous) !== JSON.stringify(row))
-        updates.push({
-          id: row.id,
-          prev: Number(previous.version ?? 0),
-          version: Number(row.version ?? 0),
-          doc: row,
-        });
+        updates.push({ row, previous });
     }
-    const deletes = before
-      .filter((row) => !kept.has(row.id))
-      .map((row) => ({ id: row.id, prev: Number(row.version ?? 0) }));
-    const s = this.s;
-    if (deletes.length) {
-      const { rowCount } = await client.query(
-        `DELETE FROM ${s}.records r USING json_to_recordset($2::json) AS x(id text, prev integer)
-         WHERE r.collection = $1 AND r.id = x.id AND r.version = x.prev`,
-        [collection, JSON.stringify(deletes)],
-      );
-      if (rowCount !== deletes.length)
+    for (let offset = 0; offset < updates.length; offset += batchSize) {
+      const batch = updates.slice(offset, offset + batchSize);
+      const parameters: Record<string, string | number> = {};
+      const versionCases: string[] = [];
+      const docCases: string[] = [];
+      const conditions: string[] = [];
+      batch.forEach(({ row, previous }, index) => {
+        parameters[`id${index}`] = row.id;
+        parameters[`prev${index}`] = Number(previous.version ?? 0);
+        parameters[`version${index}`] = Number(row.version ?? 0);
+        parameters[`doc${index}`] = JSON.stringify(row);
+        versionCases.push(
+          `WHEN :id${index} THEN CAST(:version${index} AS integer)`,
+        );
+        docCases.push(`WHEN :id${index} THEN CAST(:doc${index} AS json)`);
+        conditions.push(`(id = :id${index} AND version = :prev${index})`);
+      });
+      const result = await repository
+        .createQueryBuilder()
+        .update()
+        .set({
+          version: () => `CASE id ${versionCases.join(" ")} ELSE version END`,
+          doc: () => `CASE id ${docCases.join(" ")} ELSE doc END`,
+        })
+        .where({ collection })
+        .andWhere(`(${conditions.join(" OR ")})`, parameters)
+        .execute();
+      if (result.affected !== batch.length)
         throw new ConflictException("VERSION_CONFLICT");
     }
-    if (updates.length) {
-      const { rowCount } = await client.query(
-        `UPDATE ${s}.records r SET version = x.version, doc = x.doc
-         FROM json_to_recordset($2::json) AS x(id text, prev integer, version integer, doc json)
-         WHERE r.collection = $1 AND r.id = x.id AND r.version = x.prev`,
-        [collection, JSON.stringify(updates)],
-      );
-      if (rowCount !== updates.length)
-        throw new ConflictException("VERSION_CONFLICT");
-    }
-    // In list order: `ord` keeps the order the handler added the rows in.
-    if (inserts.length)
-      await client.query(
-        `INSERT INTO ${s}.records (collection, id, version, doc)
-         SELECT $1, x.id, x.version, x.doc
-         FROM ROWS FROM (json_to_recordset($2::json) AS (id text, version integer, doc json))
-           WITH ORDINALITY AS x(id, version, doc, n)
-         ORDER BY x.n`,
-        [collection, JSON.stringify(inserts)],
-      );
+    // Multi-row inserts preserve input order; ord is generated by PostgreSQL as before.
+    for (let offset = 0; offset < inserts.length; offset += batchSize)
+      await repository.insert(inserts.slice(offset, offset + batchSize));
   }
 
-  /** Appends sealed audit entries; the database checks they continue the chain. */
-  async append(client: pg.PoolClient, entries: RecordEntity[]) {
+  /** ORM inserts retain JSON key order; existing triggers enforce append-only chain links. */
+  async append(manager: EntityManager, entries: RecordEntity[]) {
     if (!entries.length) return;
-    await client.query(
-      `INSERT INTO ${this.s}.audit_log (seq, id, hash, prev_hash, doc)
-       SELECT x.seq, x.id, x.hash, x.prev_hash, x.doc
-       FROM json_to_recordset($1::json) AS x(seq bigint, id text, hash text, prev_hash text, doc json)
-       ORDER BY x.seq`,
-      [
-        JSON.stringify(
-          entries.map((entry) => ({
-            seq: Number(entry.seq),
-            id: String(entry.id),
-            hash: String(entry.hash),
-            prev_hash: String(entry.prevHash),
-            doc: entry,
-          })),
-        ),
-      ],
+    await manager.getRepository(auditEntity).insert(
+      entries.map((entry) => ({
+        seq: String(entry.seq),
+        id: entry.id,
+        hash: String(entry.hash),
+        prevHash: String(entry.prevHash),
+        doc: entry,
+      })),
     );
   }
 
   /** Demo reset: the whole schema, chain included, is kept under the archive name. */
   async archive(name: string) {
     const archive = name.toLowerCase().replace(/[^a-z0-9_]/g, "_");
-    await this.pool.query(`ALTER SCHEMA ${this.s} RENAME TO "${archive}"`);
+    await this.source.query(`ALTER SCHEMA ${this.s} RENAME TO "${archive}"`);
     await this.init();
   }
 
   close() {
-    return this.pool.end();
+    if (this.source.isInitialized) return this.source.destroy();
   }
 }

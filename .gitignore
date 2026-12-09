@@ -7,3 +7,6 @@ coverage/
 !.env.example
 .data/
 .data-*/
+
+# Local cloud credentials and provisioning plans (never publish)
+.hosting/

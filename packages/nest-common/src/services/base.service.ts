@@ -838,7 +838,10 @@ export class BaseService {
   }
   async bulkDelete(name: string, body: unknown, actor: Actor) {
     const def = this.access(name, actor, "delete");
-    const ids = (body as any)?.ids;
+    const ids =
+      typeof body === "object" && body !== null && "ids" in body
+        ? body.ids
+        : undefined;
     if (
       !Array.isArray(ids) ||
       !ids.length ||

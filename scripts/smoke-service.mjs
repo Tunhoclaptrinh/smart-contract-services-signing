@@ -64,8 +64,14 @@ try {
     headers: { authorization: `Bearer ${token}` },
   });
   assert.equal(signedIn.status, 200, await signedIn.clone().text());
+  // Change a decoded signature byte: replacing trailing base64url characters can leave
+  // the signature unchanged because the final character includes unused padding bits.
+  const [tokenHeader, tokenPayload, tokenSignature] = token.split(".");
+  const forgedSignature = Buffer.from(tokenSignature, "base64url");
+  forgedSignature[0] ^= 1;
+  const forgedToken = `${tokenHeader}.${tokenPayload}.${forgedSignature.toString("base64url")}`;
   const forged = await fetch(`${base}/resources`, {
-    headers: { authorization: `Bearer ${token.slice(0, -2)}xx` },
+    headers: { authorization: `Bearer ${forgedToken}` },
   });
   assert.equal(forged.status, 401);
   assert.equal((await forged.json()).code, "INVALID_SESSION");

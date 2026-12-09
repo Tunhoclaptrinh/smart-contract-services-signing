@@ -37,9 +37,9 @@ const templateFor = (type) =>
 const existing = new Set((await call("GET", "/contracts?pageSize=100", owner)).items.map((c) => c.title));
 
 const SAMPLES = [
-  { title: "Cung cấp thiết bị mạng đợt 1", type: "GOODS_SUPPLY", valueVnd: "1200000000", start: "2026-12-15", end: "2027-06-30", end_state: "DRAFT" },
+  { title: "Cung cấp thiết bị mạng đợt 1", type: "GOODS_SUPPLY", valueVnd: "950000000", start: "2026-12-15", end: "2027-06-30", end_state: "DRAFT" },
   { title: "Dịch vụ vận hành kho Q1", type: "SERVICES", valueVnd: "350000000", start: "2027-01-05", end: "2027-03-31", end_state: "DRAFT" },
-  { title: "Triển khai hệ thống ERP", type: "SOFTWARE_IMPLEMENTATION", valueVnd: "2500000000", start: "2026-12-20", end: "2027-09-30", end_state: "IN_REVIEW" },
+  { title: "Triển khai hệ thống ERP", type: "SOFTWARE_IMPLEMENTATION", valueVnd: "980000000", start: "2026-12-20", end: "2027-09-30", end_state: "IN_REVIEW" },
   { title: "Bảo trì máy chủ năm 2027", type: "MAINTENANCE", valueVnd: "180000000", start: "2027-01-01", end: "2027-12-31", end_state: "CHANGES_REQUESTED" },
   { title: "Cung cấp vật tư văn phòng", type: "GOODS_SUPPLY", valueVnd: "800000000", start: "2026-12-12", end: "2027-05-31", end_state: "AGREED" },
   { title: "Dịch vụ tư vấn chuyển đổi số", type: "SERVICES", valueVnd: "420000000", start: "2026-12-18", end: "2027-04-30", end_state: "AGREED" },

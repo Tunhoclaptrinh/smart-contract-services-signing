@@ -9,20 +9,24 @@ token → sửa tệp này trong cùng commit/PR (bảng mục 1, sơ đồ mụ
 
 ## 1. Các service
 
-| Service | Repo GitHub / thư mục | Cổng | Schema | Chủ | Sở hữu dữ liệu | Trạng thái |
+| Service | Repo GitHub / thư mục | Cổng | Schema | Chủ | Dữ liệu chính | Phạm vi mã đã có |
 | --- | --- | --- | --- | --- | --- | --- |
-| gateway | repo cha, nhánh `main`, `gateway/` | 3000 | — | TV1 | — (chỉ định tuyến, kiểm JWT lớp 1) | **chạy được**, 5 test (`gateway/README.md`) |
-| identity | `smart-contract-services-identity` | 3001 | `identity` | TV1 | organizations, users, settings, refresh-tokens, one-time-tokens, mail-outbox | **chạy được**, 34 test, 18 endpoint |
-| contract | `smart-contract-services-contract` | 3002 | `contract` | TV2 | contract-drafts, contract-templates, milestone-templates, rule-versions, extraction-proposals | khung chạy được (repo, CI, compose, gateway); chưa có nghiệp vụ |
-| signing | `smart-contract-services-signing` | 3004 | `signing` | TV3 | documents, signing, signing-requests, signing-profiles, attachments | khung chạy được (repo, CI, compose, gateway); chưa có nghiệp vụ |
-| execution | `smart-contract-services-execution` | 3005 | `execution` | TV4 | parties, contracts, milestones, events, status-history, acceptance-requests, amendments, exceptions, notes | khung chạy được (repo, CI, compose, gateway); chưa có nghiệp vụ |
-| decision (engine thay được; hiện Python) | `smart-contract-services-decision` | 3006 | `decision` | TV5 | evaluations, engine-runs, payment-rules | khung Python chạy được; chưa có engine |
-| payment | `smart-contract-services-payment` | 3007 | `payment` | TV5 | payments | khung chạy được (repo, CI, compose, gateway); chưa có nghiệp vụ |
-| audit | `smart-contract-services-audit` | 3008 | `audit` | TV6 | audit (tập trung), anchor-jobs, notifications | khung chạy được (repo, CI, compose, gateway); chưa có nghiệp vụ |
+| gateway | repo cha, nhánh `main`, `gateway/` | 3000 | — | TV1 | — (chỉ định tuyến, kiểm JWT lớp 1) | [Gateway trên main](https://github.com/Tunhoclaptrinh/smart-contract-services/tree/main/gateway): định tuyến, JWT, CORS và request budget |
+| identity | `smart-contract-services-identity` | 3001 | `identity` | TV1 | organizations, users, settings, refresh-tokens, one-time-tokens, mail-outbox | [Identity](https://github.com/Tunhoclaptrinh/smart-contract-services-identity/blob/main/service/SERVICE.md): tài khoản, phiên, OAuth/JWKS và danh bạ |
+| contract | `smart-contract-services-contract` | 3002 | `contract` | TV2 | contract-drafts, contract-templates, milestone-templates, rule-versions, extraction-proposals | [SERVICE.md](https://github.com/Tunhoclaptrinh/smart-contract-services-contract/blob/main/service/SERVICE.md): mẫu/loại hợp đồng, dự thảo, thành viên và gói gửi ký |
+| signing | `smart-contract-services-signing` | 3004 | `signing` | TV3 | documents, signing, signing-requests, signing-profiles, attachments | [SERVICE.md](https://github.com/Tunhoclaptrinh/smart-contract-services-signing/blob/main/service/SERVICE.md): tài liệu, phiên và thứ tự ký, xác minh |
+| execution | `smart-contract-services-execution` | 3005 | `execution` | TV4 | parties, contracts, milestones, events, status-history, acceptance-requests, amendments, exceptions, notes | [SERVICE.md](https://github.com/Tunhoclaptrinh/smart-contract-services-execution/blob/main/service/SERVICE.md): mốc, chứng từ, nghiệm thu, tranh chấp và phụ lục |
+| decision (engine thay được; hiện Python) | `smart-contract-services-decision` | 3006 | `decision` | TV5 | evaluations, traces, rule_sets, outbox | [SERVICE.md](https://github.com/Tunhoclaptrinh/smart-contract-services-decision/blob/main/service/SERVICE.md): đánh giá, lưu evaluation/trace và phiên bản luật |
+| payment | `smart-contract-services-payment` | 3007 | `payment` | TV5 | payment orders, reservations, transfer intents | [SERVICE.md](https://github.com/Tunhoclaptrinh/smart-contract-services-payment/blob/main/service/SERVICE.md): lệnh chi gắn evaluation, reservation và dispatch |
+| audit | `smart-contract-services-audit` | 3008 | `audit` | TV6 | audit (tập trung), anchor-jobs, notifications | [SERVICE.md](https://github.com/Tunhoclaptrinh/smart-contract-services-audit/blob/main/service/SERVICE.md): nhật ký tập trung, neo, thông báo và DLQ |
+
+Bảng phạm vi được rà từ mã/thẻ service ngày 09/12/2026; các đường dẫn dẫn tới repo sở hữu
+nghiệp vụ. Kết quả tích hợp, giới hạn và CI phải đọc theo phiên bản được ghi trong minh chứng.
 
 Mỗi service: một ứng dụng NestJS (decision: Python), một Dockerfile, **một database riêng** với
 tài khoản riêng (`infra/postgres-init.sql`, không kết nối chéo được). **Không
-service nào đọc schema của service khác**; cần dữ liệu thì gọi API của nó qua gateway.
+service nào đọc schema của service khác**; trao đổi dữ liệu qua API hoặc sự kiện theo hợp đồng
+liên service (xem cơ chế gọi nội bộ ở mục 3.1).
 
 ## 2. Toàn cảnh
 
@@ -41,7 +45,7 @@ flowchart LR
   exe -. "chấm mốc" .-> dec
   dec -. "quyết định trả" .-> pay
   idn & ctr & sig & exe & pay -. "sự kiện nhật ký" .-> aud
-  subgraph pg["PostgreSQL (một schema mỗi service)"]
+  subgraph pg["PostgreSQL: database riêng cho từng service"]
     s1[(identity)]:::db
     s2[(contract)]:::db
     s3[(…)]:::db
@@ -51,8 +55,9 @@ flowchart LR
   classDef db fill:#eef,stroke:#88a
 ```
 
-Nét liền: đường đi của request. Nét đứt: lời gọi hoặc sự kiện giữa các service (dự kiến, chốt khi
-viết hợp đồng API của từng service; khi chốt thì sửa sơ đồ này).
+Nét liền: đường đi của request. Nét đứt: tóm tắt tương tác nghiệp vụ giữa các service; phương
+thức gọi, sự kiện và cơ chế thử lại được đối chiếu ở `SERVICE.md`/OpenAPI của từng repo.
+Sơ đồ là toàn cảnh, không mô tả đầy đủ mọi bước của saga.
 
 ## 3. Token và kiểm quyền ba lớp
 
@@ -229,3 +234,10 @@ tra và triển khai từng service; không sửa mã nghiệp vụ của thành
 nhiều service. Trong lúc bus lỗi, replica giữ bản cuối và nhận bù qua queue/outbox khi bus phục hồi.
 Các thao tác quản trị luôn đọc revision chủ, version cũ bị từ chối. Chưa triển khai thì các service
 đang chạy vẫn dùng chassis cũ; commit cục bộ không thay đổi môi trường đang triển khai.
+
+## Triển khai Render Free, Neon và Vercel
+
+Xem [hướng dẫn cloud](hosting/RENDER_NEON_VERCEL.md): đủ bảy service và gateway công khai HTTPS,
+Neon database/role riêng, CloudAMQP miễn phí, Signing lưu bytes PostgreSQL và khóa môi trường.
+Web dùng Vercel external rewrite để API cùng origin. Blueprint không dùng private service hay
+persistent disk; gói Free có sleep và quota, không bảo đảm chạy liên tục.

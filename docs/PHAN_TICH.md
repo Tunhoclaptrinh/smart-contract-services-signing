@@ -1,6 +1,8 @@
 # Phân tích phần nền backend
 
-Viết một lần trước khi dựng; tiến độ từng bước ghi ở `CHANGELOG.md`.
+Tài liệu khởi tạo phần nền, giữ để truy vết quyết định thiết kế. “Việc sau phần nền” là kế hoạch
+ở thời điểm khởi tạo. Bản đồ hiện thực và kiểm thử ở [BAN_DO_MINH_CHUNG.md](BAN_DO_MINH_CHUNG.md);
+quá trình thay đổi ghi ở `CHANGELOG.md`.
 
 ## Mục tiêu
 

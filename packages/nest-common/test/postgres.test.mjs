@@ -163,6 +163,136 @@ test(
 );
 
 test(
+  "large ORM batches preserve order and update/delete only the expected rows",
+  { skip },
+  async () => {
+    await repo.transact(["batch-items"], (tables) => {
+      tables["batch-items"].push(
+        ...Array.from({ length: 1005 }, (_, index) =>
+          row(`batch-${index}`, { value: index }),
+        ),
+      );
+    });
+    await repo.transact(["batch-items"], (tables) => {
+      tables["batch-items"].forEach((item) => {
+        item.version = 2;
+        item.value *= 2;
+      });
+      tables["batch-items"].splice(0, 505);
+    });
+    const items = await repo.list("batch-items");
+    assert.equal(items.length, 500);
+    assert.deepEqual(
+      items.map((item) => [item.id, item.version, item.value]),
+      Array.from({ length: 500 }, (_, index) => [
+        `batch-${index + 505}`,
+        2,
+        (index + 505) * 2,
+      ]),
+    );
+  },
+);
+
+test(
+  "ORM maps the existing schema without rewriting JSON or changing tables",
+  { skip },
+  async () => {
+    const { PostgresStore } = await import("../dist/postgres-store.js");
+    const store = new PostgresStore(url, schema);
+    try {
+      await store.init();
+      assert.equal(store.source.options.synchronize, false);
+      assert.deepEqual(
+        store.source.entityMetadatas.map((entity) => entity.tableName).sort(),
+        ["audit_log", "records"],
+      );
+      const document = row("legacy-order", { z: 1, a: { zz: 2, aa: 3 } });
+      await client.query(
+        `INSERT INTO "${schema}".records(collection, id, version, doc) VALUES ($1, $2, $3, $4)`,
+        ["compatibility", document.id, 1, JSON.stringify(document)],
+      );
+      assert.equal(
+        JSON.stringify((await store.list("compatibility"))[0]),
+        JSON.stringify(document),
+      );
+      await store.transaction((manager) =>
+        store.apply(
+          manager,
+          "compatibility",
+          [document],
+          [{ ...document, version: 2 }],
+        ),
+      );
+      const { rows } = await client.query(
+        `SELECT doc::text AS text FROM "${schema}".records WHERE collection = 'compatibility'`,
+      );
+      assert.equal(rows[0].text, JSON.stringify({ ...document, version: 2 }));
+    } finally {
+      await store.close();
+    }
+  },
+);
+
+test(
+  "a refused event edit rolls back business rows, outbox and audit together",
+  { skip },
+  async () => {
+    const chain = await repo.list("audit");
+    await assert.rejects(
+      repo.transact(
+        ["rollback-items", "outbox", "events"],
+        (tables) => {
+          tables["rollback-items"].push(row("rolled-back"));
+          tables.outbox.push(row("rolled-back-event"));
+          tables.events[0].version += 1;
+        },
+        audit("ROLLBACK"),
+      ),
+      /APPEND_ONLY_RESOURCE/,
+    );
+    assert.deepEqual(await repo.list("rollback-items"), []);
+    assert.equal(
+      (await repo.list("outbox")).some(
+        (entry) => entry.id === "rolled-back-event",
+      ),
+      false,
+    );
+    assert.deepEqual(await repo.list("audit"), chain);
+  },
+);
+
+test(
+  "separate API instances serialize writes and continue one audit chain",
+  { skip },
+  async () => {
+    const { Repository } = await import("../dist/repository.js");
+    const second = new Repository();
+    await second.init();
+    const before = (await repo.list("audit")).length;
+    try {
+      await Promise.all(
+        Array.from({ length: 8 }, (_, index) =>
+          (index % 2 ? second : repo).transact(
+            ["concurrent-items"],
+            (tables) => {
+              tables["concurrent-items"].push(row(`concurrent-${index}`));
+            },
+            audit(`CONCURRENT-${index}`),
+          ),
+        ),
+      );
+      assert.equal((await repo.list("concurrent-items")).length, 8);
+      const chain = await repo.list("audit");
+      assert.equal(chain.length, before + 8);
+      const { verifyChain } = await import("../dist/audit-chain.js");
+      assert.equal(verifyChain(chain).ok, true);
+    } finally {
+      await second.onModuleDestroy();
+    }
+  },
+);
+
+test(
   "a demo reset keeps the old store, chain included, under an archive schema",
   { skip },
   async () => {
