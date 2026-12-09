@@ -1,5 +1,9 @@
 # Changelog — signing
 
+## 2026-12-09
+
+- **fix(signing): activate and unlock contracts only on the internal route** — `ACTIVATE` khi đủ chữ ký và `UNLOCK` khi bù trừ luôn gửi qua `/internal/signing/contracts/{id}/transitions` với `SIGNING_CONTRACT_KEY`, không chuyển tiếp token của người ký cuối; contract không còn nhận hai hành động này từ token của thành viên (trước đây chủ hợp đồng có thể tự kích hoạt hợp đồng chưa ký). `LOCK` vẫn đi bằng token của người mở phiên ký
+
 ## 2026-12-08 — Demo evidence routes
 
 - Implement the evidence upload, bound receipt and content routes already used by Web and Execution. Authorize against Execution with the caller JWT; bind immutable contract/milestone/event/actor metadata and reuse file integrity/audit storage.

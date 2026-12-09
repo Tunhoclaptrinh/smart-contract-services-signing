@@ -460,13 +460,17 @@ export class SigningService implements OnModuleInit, OnModuleDestroy {
     }
     const mappedAction = CONTRACT_TRANSITION_ACTIONS[action];
     const encodedId = encodeURIComponent(contractId);
+    // Only LOCK is a person's step (opening the session, on their token). ACTIVATE, once every
+    // signature is in, and UNLOCK, undoing the lock, are this service's own: the contract service
+    // takes them on its internal route with the pair key only, never on a member's token.
+    const transitionToken = mappedAction === "LOCK" ? token : undefined;
     for (let attempt = 0; attempt < 2; attempt++) {
       const current = await this.getContract(contractId, token);
       try {
         return await this.contractCall<ContractApiView>(
           "POST",
           `${encodedId}/transitions`,
-          token,
+          transitionToken,
           {
             body: { action: mappedAction, version: current.version },
             idempotencyKey: `${sagaId}:${action}`,

@@ -254,7 +254,9 @@ test.before(async () => {
       return;
     }
 
-    if (urlPath.startsWith("/api/v1/internal/signing/contracts/")) {
+    // Whether the call came on the contract service's internal route (pair key, no token).
+    const viaKey = urlPath.startsWith("/api/v1/internal/signing/contracts/");
+    if (viaKey) {
       assert.equal(
         req.headers["x-signing-key"],
         process.env.SIGNING_CONTRACT_KEY,
@@ -339,7 +341,17 @@ test.before(async () => {
         version: parsed.version,
         bodyKeys: Object.keys(parsed).sort(),
         idempotencyKey,
+        viaKey,
       });
+      // The contract service refuses ACTIVATE and UNLOCK on a member's token (403
+      // SIGNING_ACTION_FORBIDDEN): this stand-in does too, so a regression fails here.
+      if (!viaKey && parsed.action !== "LOCK") {
+        res.writeHead(403, { "Content-Type": "application/problem+json" });
+        res.end(
+          JSON.stringify({ status: 403, code: "SIGNING_ACTION_FORBIDDEN" }),
+        );
+        return;
+      }
 
       const remainingConflicts = forcedVersionConflicts.get(id) ?? 0;
       if (remainingConflicts > 0) {
@@ -1950,6 +1962,9 @@ test("Contract API alignment: LOCK/ACTIVATE send {action, version} without sagaI
     .slice(actBefore)
     .find((entry) => entry.id === retryId && entry.action === "ACTIVATE");
   assert.ok(activateCall);
+  // Activation is the service's own step, on the internal route, not the last signer's token.
+  assert.equal(activateCall.viaKey, true);
+  assert.equal(retryCalls[0].viaKey, false, "LOCK goes on the opener's token");
   assert.deepEqual(activateCall.bodyKeys, ["action", "version"]);
   assert.equal(activateCall.version, 3);
 
