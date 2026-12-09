@@ -1,0 +1,10 @@
+{
+  "identity": "https://YOUR-IDENTITY.onrender.com",
+  "contract": "https://YOUR-CONTRACT.onrender.com",
+  "signing": "https://YOUR-SIGNING.onrender.com",
+  "execution": "https://YOUR-EXECUTION.onrender.com",
+  "decision": "https://YOUR-DECISION.onrender.com",
+  "payment": "https://YOUR-PAYMENT.onrender.com",
+  "audit": "https://YOUR-AUDIT.onrender.com",
+  "gateway": "https://YOUR-GATEWAY.onrender.com"
+}

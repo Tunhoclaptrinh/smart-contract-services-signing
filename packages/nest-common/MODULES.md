@@ -36,7 +36,7 @@ gốc.
 | Tệp | Làm gì | Dùng |
 | --- | --- | --- |
 | `repository.ts` | Kho dữ liệu (file hoặc Postgres theo `STORAGE_DRIVER`); ghi qua `mutate`/`transact` kèm mục nhật ký trong cùng giao dịch | `repo.list(name)`, `repo.mutate(name, fn, audit)` |
-| `postgres-store.ts` | Bản Postgres: một schema mỗi service (`PG_SCHEMA`), khoá advisory theo collection | qua `Repository` |
+| `postgres-store.ts` | TypeORM `DataSource`/`EntitySchema` ánh xạ `records` và `audit_log`; một schema mỗi service (`PG_SCHEMA`), khóa advisory theo schema, CRUD chia lô có kiểm tra phiên bản | qua `Repository` |
 | `audit-chain.ts`, `merkle.ts`, `audit-events.ts`, `audit-export.ts` | Chuỗi băm nhật ký, bằng chứng Merkle, ngữ cảnh request, xuất nhật ký | `verifyChain`, `inclusionProof` |
 
 ## CRUD chung `/resources/:resource` (lọc, nhập, xuất)
@@ -138,3 +138,23 @@ snapshot từ identity, lưu bản mới hơn vào kho riêng rồi nạp nóng;
 Service mới gửi `permissions.sync_requested`; identity gửi lại snapshot hiện tại. Outbox tiếp tục
 relay khi bus gián đoạn. Đồng bộ giữa service có độ trễ của bus; không dùng token cũ làm nguồn quyền.
 Triển khai bản chassis này tới mọi service Node để bật consumer; decision dùng adapter HTTP riêng.
+
+### PostgreSQL qua TypeORM
+
+`PostgresStore` dùng TypeORM `DataSource`, `EntitySchema` (`StoredRecord`, `StoredAudit`) và
+repository để đọc, thêm, cập nhật, xóa dữ liệu. `STORAGE_DRIVER=postgres`, `DATABASE_URL` và
+`PG_SCHEMA` giữ nguyên. ORM ánh xạ bảng `records`/`audit_log` hiện có; `synchronize: false`,
+không tự đổi bảng hay chuyển `json` thành `jsonb`. SQL khởi tạo idempotent tiếp tục quản lý
+chỉ mục và trigger bảo vệ nhật ký. Mọi thay đổi nghiệp vụ, outbox và audit dùng chung
+transaction manager, có advisory lock theo schema và điều kiện phiên bản khi cập nhật/xóa.
+
+Kiểm thử PostgreSQL thật: `DATABASE_URL=<database-thử-nghiệm> node --test
+packages/nest-common/test/postgres.test.mjs` sau `pnpm build`; kiểm tra tương thích dữ liệu cũ,
+rollback, ghi đồng thời, khóa duy nhất, thứ tự và tính bất biến của chuỗi băm.
+
+Kiểm tra ngày 09/12/2026: typecheck, lint, format, tài liệu và phạm vi nhánh nền đều đạt.
+Bộ kiểm thử chassis/scripts có 97 ca đạt, gồm 7 ca PostgreSQL thật (PostgreSQL 17.6);
+1 ca RabbitMQ bỏ qua do không cấu hình `BUS_URL`. Bản ghép với `main` tại `f6ad483`
+qua thêm 8 ca gateway và smoke API. PostgreSQL kiểm thử dùng container riêng đã dọn;
+không chạy reset trên dữ liệu đang dùng. Thay đổi hiện chỉ ở nhánh `core/postgres-typeorm`;
+chưa push/merge hay kéo chassis về các repo service.

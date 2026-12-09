@@ -286,36 +286,50 @@ Chạy trước (tắt cơ chế bằng `RESILIENCE_ENABLED=false`) và sau, cù
 
 ### 10.1. Kiến trúc Microservices
 
-| Mã | Đáp ứng ở | Chủ | Trạng thái |
-| --- | --- | --- | --- |
-| MS-R1 ≥ 5 quy tắc | §4 (27 quy tắc), test vi phạm từng service | TV2 gom | 2/27 có test |
-| MS-R2 chia service, database riêng | §3, `compose.yaml`, `infra/postgres-init.sql` | TV1 | **xong**: 6 repo + 6 database, chạy chung trong compose |
-| MS-R3 ≥ 4 endpoint REST, lỗi 4xx, OpenAPI | §6, `service/openapi.yaml` từng repo | chủ service | identity **xong** |
-| MS-R4 gateway duy nhất | `gateway/` | TV1 | **xong** |
-| MS-R5 timeout, retry, 503/504, health, `*_URL` | `ServiceClient`, `/health`, `.env.example`, §7 | TV1 (thư viện), chủ service dùng | **xong** thư viện (timeout, thử lại, circuit breaker, bulkhead) |
-| MS-R6 saga, PENDING | §8 S1–S4 | TV3, TV4, TV5 | chưa |
-| MS-R7 Docker, `docker compose up` | `compose.yaml`, job CI `stack` | TV1 | **xong**: 7 service + gateway + RabbitMQ |
-| MS-R8 Postman ≥ 10, ≥ 2 thí nghiệm lỗi | `postman/` (25 request identity), §9 | mỗi người ≥ 5 request; TV6 thí nghiệm | identity **xong** |
-| MS-B1 hàng đợi, consumer idempotent, DLQ | audit consumer, outbox | TV1 (hạ tầng), TV6 (consumer của audit) | hạ tầng **xong** (outbox, RabbitMQ, `consume()` idempotent, DLQ); consumer audit chưa |
-| MS-B2 JWT ở gateway | RS256 + JWKS | TV1 | **xong** |
-| MS-B3 circuit breaker / bulkhead | payment → ngân hàng, signing → nhà cung cấp | TV5, TV3 | thư viện **xong** (`ServiceClient`), áp vào lời gọi chưa |
-| MS-B4 CI test tự động | CI mỗi repo + job `stack` chạy compose và Newman | TV1 | **xong** |
+Chỉ mục hiện thực dưới đây được rà ngày 09/12/2026. Các bảng phạm vi ở §2–§9 mô tả thiết kế;
+khả năng chạy và mức bao phủ cần đối chiếu test/CI của phiên bản cụ thể. Đường dẫn từng repo
+và kiểm thử hạ tầng nằm ở [BAN_DO_MINH_CHUNG.md](BAN_DO_MINH_CHUNG.md).
+
+| Mã | Nơi hiện thực | Bằng chứng và phạm vi cần đối chiếu |
+| --- | --- | --- |
+| MS-R1 quy tắc nghiệp vụ | §4; module nghiệp vụ của từng service | `SERVICE.md`, OpenAPI và ca thành công/từ chối trong test service; không suy ra độ phủ toàn bộ quy tắc từ số test tổng |
+| MS-R2 service và database riêng | §3; bảy repo service; cấu hình triển khai trên `main` | [HE_THONG.md](HE_THONG.md), `compose.yaml`, `infra/postgres-init.sql` |
+| MS-R3 REST, 4xx, OpenAPI | `service/openapi.yaml` của từng repo | Hợp đồng và test endpoint ở repo sở hữu dữ liệu |
+| MS-R4 gateway | `gateway/` trên `main` | routes, JWT, CORS, request budget và test gateway |
+| MS-R5 lời gọi tin cậy | Chassis `ServiceClient`, health và cấu hình URL | `service-client.test.mjs`; test tích hợp xác nhận từng service sử dụng client |
+| MS-R6 saga, trạng thái chờ | §8; Signing/Execution/Decision/Payment | Thẻ service mô tả trạng thái, reservation, retry/bù trừ; kịch bản tích hợp kiểm kết quả cuối |
+| MS-R7 container | `compose.yaml`, Dockerfile từng repo, CI `stack` | Đọc cấu hình và log CI của đúng phiên bản |
+| MS-R8 bộ request và thử lỗi | `postman/`, §9, kịch bản tích hợp trên `main` | Số request và kết quả thí nghiệm phải dẫn artifact có phiên bản |
+| MS-B1 queue, idempotency, DLQ | Outbox chassis và consumer Audit | `outbox.test.mjs`, `amqp-dlq.test.mjs`, test Audit; broker test bỏ qua khi thiếu `BUS_URL` |
+| MS-B2 JWT gateway | RS256/JWKS ở gateway và service guard | Test gateway, `auth-token.test.mjs`, test phạm vi dữ liệu |
+| MS-B3 circuit breaker/bulkhead | `ServiceClient`; adapter ngoại vi Signing/Payment | Test client chứng minh thư viện; test adapter/luồng chứng minh cách dùng |
+| MS-B4 CI | Workflow riêng từng repo và stack của repo cha | CI theo commit/PR; tách kiểm thử service độc lập với kiểm thử toàn hệ |
 
 ### 10.2. Lập trình Web nâng cao
 
-| Mã | Đáp ứng ở | Chủ | Trạng thái |
-| --- | --- | --- | --- |
-| LT-01 TypeScript strict, generic, utility type, type guard | mọi repo `strict`; kiểu dùng chung `@codecash/contracts` | mọi người | khung **xong** |
-| LT-02 feature folder, ≥ 2 hook generic, 1 pattern | `src/features/*`; `useListQuery<T>`; Render Props `<Can>`, HOC `withPermission`; Compound `<MilestoneBuilder>` (TV2), `<DecisionTrace>` (TV5) | TV2, TV4, TV5 | một phần |
-| LT-03 Redux Toolkit + Context | phiên đăng nhập trong `createSlice`; theme, ngôn ngữ qua Context | TV1 | **xong** |
-| LT-04 lazy route, memo có lý do, ≥ 200 dòng ảo hoá/phân trang, Profiler/Lighthouse | lazy mọi route; phân trang máy chủ; bảng mốc ảo hoá (TV4) | TV4, TV6 | một phần |
-| LT-05 ≥ 15 test, độ phủ ≥ 50% | Vitest + RTL + MSW, cổng độ phủ trong `pnpm check` | mọi người ≥ 5 | 54 test, 57% |
-| LT-06 đăng ký/đăng nhập, ≥ 2 vai trò RBAC, nhiều lớp | identity + gateway + guard + phạm vi dữ liệu | TV1 (+ chủ service lớp 3) | **xong** phần định danh |
-| LT-07 DTO + ValidationPipe, lỗi thống nhất, Module–Controller–Service, Interceptor, Filter | chassis (`MODULES.md` mục LT-07) | TV1 | **xong** |
-| LT-08 lazy route, 404, title động | `router.tsx`, `NotFoundPage`, `useDocumentTitle` | TV1 | **xong** |
-| LT-09 commit theo tính năng, `.env.example`, không secret, 390 px | quy trình nhánh, CI | mọi người | đang làm |
-| LT-T2 ≥ 3 vai trò (kể cả khách), ≥ 5 thực thể | §2, §3 | — | **xong** |
-| LT-T3 ≥ 1 nghiệp vụ khó ngoài CRUD | máy trạng thái hợp đồng, ký tuần tự, engine, chống chi trùng | TV2, TV3, TV5 | chưa |
+[Bảng minh chứng Web](https://github.com/Tunhoclaptrinh/smart-contract-web/blob/core/strict-shared-types/docs/MINH_CHUNG_WEB_NANG_CAO.md)
+dẫn tới từng tệp và kiểm thử. Chọn kiến trúc React/Vite + NestJS; Decision là service tính toán
+Python được mô tả riêng. Mã nghiệp vụ của web nằm trên `main`; chassis cập nhật qua `base`
+rồi đồng bộ về các repo service.
+
+| Mã | Hiện thực | Bằng chứng/ghi chú |
+| --- | --- | --- |
+| LT-01 TypeScript | `strict`, generic, utility type, type guard; web dùng `@scw/contracts`, backend dùng chassis/contracts riêng | Web `TYPE_SAFETY.md`; các kiểu và schema được đối chiếu giữa hai tầng, không khẳng định chúng là cùng một package npm |
+| LT-02 tổ chức và patterns | `src/features`; `useListQuery<T,P>`, `usePersistentDraft<T>`; HOC `withPermission<P>`, Render Props `Can` | Mã và test của hook/pattern trong repo web |
+| LT-03 state | Redux Toolkit `createSlice`/`createAsyncThunk` cho phiên; TanStack Query cho cache API; Context cho cấu hình giao diện | `sessionSlice.ts`, test reducer/thunk, `AppConfigContext.tsx`, i18next |
+| LT-04 hiệu năng | Lazy routes, phân trang, memoization và benchmark | Báo cáo `P5_HIEU_NANG.md` có phép đo trước/sau của phiên bản được ghi |
+| LT-05 kiểm thử | Vitest + RTL + MSW; cổng độ phủ trong script/cấu hình | Bản ghép web tại `d6f159c` ngày 09/12/2026: 777 ca đạt, độ phủ dòng 88,72%; số liệu phiên bản khác cần chạy lại |
+| LT-06 xác thực/quyền | Identity, gateway, guard, permission và phạm vi dữ liệu | Test phân quyền backend, test guard/UI và API của từng service |
+| LT-07 NestJS/API | DTO, ValidationPipe, DI, Module/Controller/Service, Interceptor, Filter | `packages/nest-common/MODULES.md`, OpenAPI và test lỗi/validation |
+| LT-08 SPA | Lazy routes, loading/error, 404 và title theo trang | `router.tsx`, `AppPage`, `useDocumentTitle`, test điều hướng trên web |
+| LT-09 quy trình và mobile | Feature commits/PR, `.env.example`, cấu hình và UI mobile | Lịch sử Git, kiểm tra secret, kịch bản và ảnh trình duyệt của từng phiên bản |
+| LT-T2 vai trò và thực thể | Vai trò §2, chủ dữ liệu §3, schema và DTO | Đối chiếu ma trận quyền với API công khai, đăng nhập và scope từng vai trò |
+| LT-T3 nghiệp vụ vượt CRUD | Ký tuần tự, đánh giá theo phiên bản luật, giữ chỗ/chi theo evaluation | Signing, Decision, Execution, Payment: mã máy trạng thái, test từ chối và kiểm thử tích hợp |
+
+Yêu cầu PostgreSQL/ORM được hiện thực trong adapter TypeORM của chassis ở nhánh nền này;
+[MODULES.md](../packages/nest-common/MODULES.md) và test PostgreSQL mô tả tương thích dữ liệu,
+rollback và đồng thời. Cần đồng bộ chassis vào service trước khi kết luận môi trường đó đã dùng
+adapter mới. Báo cáo PDF, video và minh chứng demo là phần hồ sơ nộp riêng.
 
 ## 11. Quyết định kiến trúc cần ghi (ADR, đưa vào báo cáo)
 

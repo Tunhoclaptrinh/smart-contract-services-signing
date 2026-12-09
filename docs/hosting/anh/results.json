@@ -1,0 +1,49 @@
+{
+  "captured": 1,
+  "expected": null,
+  "missing": [],
+  "failures": [],
+  "screenshots": [
+    {
+      "id": "COPY-01",
+      "role": "Người triển khai",
+      "title": "Bảng Copy private — trước khi điền URI Neon",
+      "path": ".hosting/render-copy.html",
+      "file": "COPY-01.png",
+      "original": "COPY-01-goc.png",
+      "annotations": [
+        {
+          "number": 1,
+          "rect": {
+            "x": 231.24609375,
+            "y": 324.41015625,
+            "width": 962.49609375,
+            "height": 36
+          },
+          "label": "Chọn đúng nhóm service trên Render."
+        },
+        {
+          "number": 2,
+          "rect": {
+            "x": 243.99609375,
+            "y": 393.0703125,
+            "width": 787.9921875,
+            "height": 83.4609375
+          },
+          "label": "Kiểm tra tên biến và trạng thái đã có dữ liệu."
+        },
+        {
+          "number": 3,
+          "rect": {
+            "x": 1041.984375,
+            "y": 393.0703125,
+            "width": 62.09765625,
+            "height": 34.734375
+          },
+          "label": "Copy bị khóa khi chưa có URI DB; khi đã sẵn sàng, bấm Copy rồi dán vào đúng ô Render."
+        }
+      ],
+      "scope": "Công cụ bàn giao cục bộ; không phải ảnh dashboard cloud hoặc bằng chứng deploy thành công"
+    }
+  ]
+}

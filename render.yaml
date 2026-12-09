@@ -1,0 +1,491 @@
+# Free-tier demo: read docs/hosting/RENDER_NEON_VERCEL.md before applying.
+services:
+  - type: web
+    name: scw-identity
+    runtime: docker
+    plan: free
+    region: singapore
+    repo: https://github.com/Tunhoclaptrinh/smart-contract-services-identity
+    branch: main
+    dockerContext: .
+    dockerfilePath: ./service/Dockerfile
+    healthCheckPath: /api/v1/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: API_HOST
+        value: 0.0.0.0
+      - key: API_PORT
+        value: "10000"
+      - key: NODE_ENV
+        value: production
+      - key: STORAGE_DRIVER
+        value: postgres
+      - key: DATA_DIR
+        value: /data
+      - key: TRUST_DIR
+        value: /data/trust
+      - key: OUTBOX_INTERVAL_MS
+        value: "5000"
+      - key: AUDIT_PERSONAL_KEY
+        generateValue: true
+      - key: SERVICE_NAME
+        value: identity
+      - key: PG_SCHEMA
+        value: identity
+      - key: DATABASE_URL
+        sync: false
+      - key: BUS_URL
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      - key: JWT_PRIVATE_KEY
+        sync: false
+      - key: JWT_PUBLIC_KEY
+        sync: false
+      - key: SEED_PASSWORD
+        sync: false
+      - key: DEMO_LOGIN
+        value: "false"
+      - key: JWT_GENERATE_KEY
+        value: "false"
+      - key: AUTH_RATE_LIMIT
+        value: "60"
+  - type: web
+    name: scw-contract
+    runtime: docker
+    plan: free
+    region: singapore
+    repo: https://github.com/Tunhoclaptrinh/smart-contract-services-contract
+    branch: main
+    dockerContext: .
+    dockerfilePath: ./service/Dockerfile
+    healthCheckPath: /api/v1/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: API_HOST
+        value: 0.0.0.0
+      - key: API_PORT
+        value: "10000"
+      - key: NODE_ENV
+        value: production
+      - key: STORAGE_DRIVER
+        value: postgres
+      - key: DATA_DIR
+        value: /data
+      - key: TRUST_DIR
+        value: /data/trust
+      - key: OUTBOX_INTERVAL_MS
+        value: "5000"
+      - key: AUDIT_PERSONAL_KEY
+        generateValue: true
+      - key: SERVICE_NAME
+        value: contract
+      - key: PG_SCHEMA
+        value: contract
+      - key: DATABASE_URL
+        sync: false
+      - key: BUS_URL
+        fromService:
+          type: web
+          name: scw-identity
+          envVarKey: BUS_URL
+      - key: WEB_ORIGIN
+        fromService:
+          type: web
+          name: scw-identity
+          envVarKey: WEB_ORIGIN
+      - key: JWT_PUBLIC_KEY
+        fromService:
+          type: web
+          name: scw-identity
+          envVarKey: JWT_PUBLIC_KEY
+      - key: SIGNING_CONTRACT_KEY
+        generateValue: true
+  - type: web
+    name: scw-signing
+    runtime: docker
+    plan: free
+    region: singapore
+    repo: https://github.com/Tunhoclaptrinh/smart-contract-services-signing
+    branch: main
+    dockerContext: .
+    dockerfilePath: ./service/Dockerfile
+    healthCheckPath: /api/v1/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: API_HOST
+        value: 0.0.0.0
+      - key: API_PORT
+        value: "10000"
+      - key: NODE_ENV
+        value: production
+      - key: STORAGE_DRIVER
+        value: postgres
+      - key: DATA_DIR
+        value: /data
+      - key: TRUST_DIR
+        value: /data/trust
+      - key: OUTBOX_INTERVAL_MS
+        value: "5000"
+      - key: AUDIT_PERSONAL_KEY
+        generateValue: true
+      - key: SERVICE_NAME
+        value: signing
+      - key: PG_SCHEMA
+        value: signing
+      - key: DATABASE_URL
+        sync: false
+      - key: BUS_URL
+        fromService:
+          type: web
+          name: scw-identity
+          envVarKey: BUS_URL
+      - key: WEB_ORIGIN
+        fromService:
+          type: web
+          name: scw-identity
+          envVarKey: WEB_ORIGIN
+      - key: JWT_PUBLIC_KEY
+        fromService:
+          type: web
+          name: scw-identity
+          envVarKey: JWT_PUBLIC_KEY
+      - key: SIGNING_CONTRACT_KEY
+        fromService:
+          type: web
+          name: scw-contract
+          envVarKey: SIGNING_CONTRACT_KEY
+      - key: AUDIT_SIGNING_KEY
+        generateValue: true
+      - key: CONTRACT_URL
+        fromService:
+          type: web
+          name: scw-contract
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: IDENTITY_URL
+        fromService:
+          type: web
+          name: scw-identity
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: DOCUMENT_STORAGE_DRIVER
+        value: postgres
+      - key: SIGNING_LOCAL_MASTER_KEY
+        sync: false
+      - key: AUDIT_ATTESTATION_PRIVATE_KEY
+        sync: false
+  - type: web
+    name: scw-execution
+    runtime: docker
+    plan: free
+    region: singapore
+    repo: https://github.com/Tunhoclaptrinh/smart-contract-services-execution
+    branch: main
+    dockerContext: .
+    dockerfilePath: ./service/Dockerfile
+    healthCheckPath: /api/v1/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: API_HOST
+        value: 0.0.0.0
+      - key: API_PORT
+        value: "10000"
+      - key: NODE_ENV
+        value: production
+      - key: STORAGE_DRIVER
+        value: postgres
+      - key: DATA_DIR
+        value: /data
+      - key: TRUST_DIR
+        value: /data/trust
+      - key: OUTBOX_INTERVAL_MS
+        value: "5000"
+      - key: AUDIT_PERSONAL_KEY
+        generateValue: true
+      - key: SERVICE_NAME
+        value: execution
+      - key: PG_SCHEMA
+        value: execution
+      - key: DATABASE_URL
+        sync: false
+      - key: BUS_URL
+        fromService:
+          type: web
+          name: scw-identity
+          envVarKey: BUS_URL
+      - key: WEB_ORIGIN
+        fromService:
+          type: web
+          name: scw-identity
+          envVarKey: WEB_ORIGIN
+      - key: JWT_PUBLIC_KEY
+        fromService:
+          type: web
+          name: scw-identity
+          envVarKey: JWT_PUBLIC_KEY
+      - key: EXECUTION_DECISION_KEY
+        generateValue: true
+      - key: EXECUTION_PAYMENT_KEY
+        generateValue: true
+      - key: DECISION_URL
+        fromService:
+          type: web
+          name: scw-decision
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: SIGNING_URL
+        fromService:
+          type: web
+          name: scw-signing
+          envVarKey: RENDER_EXTERNAL_URL
+  - type: web
+    name: scw-decision
+    runtime: docker
+    plan: free
+    region: singapore
+    repo: https://github.com/Tunhoclaptrinh/smart-contract-services-decision
+    branch: main
+    dockerContext: .
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: API_HOST
+        value: 0.0.0.0
+      - key: API_PORT
+        value: "10000"
+      - key: NODE_ENV
+        value: production
+      - key: STORAGE_DRIVER
+        value: postgres
+      - key: DATA_DIR
+        value: /data
+      - key: TRUST_DIR
+        value: /data/trust
+      - key: OUTBOX_INTERVAL_MS
+        value: "5000"
+      - key: AUDIT_PERSONAL_KEY
+        generateValue: true
+      - key: SERVICE_NAME
+        value: decision
+      - key: PG_SCHEMA
+        value: decision
+      - key: DATABASE_URL
+        sync: false
+      - key: BUS_URL
+        fromService:
+          type: web
+          name: scw-identity
+          envVarKey: BUS_URL
+      - key: WEB_ORIGIN
+        fromService:
+          type: web
+          name: scw-identity
+          envVarKey: WEB_ORIGIN
+      - key: JWT_PUBLIC_KEY
+        fromService:
+          type: web
+          name: scw-identity
+          envVarKey: JWT_PUBLIC_KEY
+      - key: EXECUTION_DECISION_KEY
+        fromService:
+          type: web
+          name: scw-execution
+          envVarKey: EXECUTION_DECISION_KEY
+  - type: web
+    name: scw-payment
+    runtime: docker
+    plan: free
+    region: singapore
+    repo: https://github.com/Tunhoclaptrinh/smart-contract-services-payment
+    branch: main
+    dockerContext: .
+    dockerfilePath: ./service/Dockerfile
+    healthCheckPath: /api/v1/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: API_HOST
+        value: 0.0.0.0
+      - key: API_PORT
+        value: "10000"
+      - key: NODE_ENV
+        value: production
+      - key: STORAGE_DRIVER
+        value: postgres
+      - key: DATA_DIR
+        value: /data
+      - key: TRUST_DIR
+        value: /data/trust
+      - key: OUTBOX_INTERVAL_MS
+        value: "5000"
+      - key: AUDIT_PERSONAL_KEY
+        generateValue: true
+      - key: SERVICE_NAME
+        value: payment
+      - key: PG_SCHEMA
+        value: payment
+      - key: DATABASE_URL
+        sync: false
+      - key: BUS_URL
+        fromService:
+          type: web
+          name: scw-identity
+          envVarKey: BUS_URL
+      - key: WEB_ORIGIN
+        fromService:
+          type: web
+          name: scw-identity
+          envVarKey: WEB_ORIGIN
+      - key: JWT_PUBLIC_KEY
+        fromService:
+          type: web
+          name: scw-identity
+          envVarKey: JWT_PUBLIC_KEY
+      - key: EXECUTION_PAYMENT_KEY
+        fromService:
+          type: web
+          name: scw-execution
+          envVarKey: EXECUTION_PAYMENT_KEY
+      - key: EXECUTION_URL
+        fromService:
+          type: web
+          name: scw-execution
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: DECISION_URL
+        fromService:
+          type: web
+          name: scw-decision
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: BANK_SIMULATOR_DELAY_MS
+        value: "2000"
+      - key: BANK_SIMULATOR_FAILURE_RATE
+        value: "0"
+    dockerCommand: >-
+      node -e 'const b=require("./service/dist/bank-simulator/bank-simulator.js");const
+      s=b.createBankSimulator(b.bankSimulatorConfigFromEnv());s.server.listen(3999,"127.0.0.1",()=>require("./service/dist/main.js"));process.once("SIGTERM",()=>s.server.close())'
+  - type: web
+    name: scw-audit
+    runtime: docker
+    plan: free
+    region: singapore
+    repo: https://github.com/Tunhoclaptrinh/smart-contract-services-audit
+    branch: main
+    dockerContext: .
+    dockerfilePath: ./service/Dockerfile
+    healthCheckPath: /api/v1/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: API_HOST
+        value: 0.0.0.0
+      - key: API_PORT
+        value: "10000"
+      - key: NODE_ENV
+        value: production
+      - key: STORAGE_DRIVER
+        value: postgres
+      - key: DATA_DIR
+        value: /data
+      - key: TRUST_DIR
+        value: /data/trust
+      - key: OUTBOX_INTERVAL_MS
+        value: "5000"
+      - key: AUDIT_PERSONAL_KEY
+        generateValue: true
+      - key: SERVICE_NAME
+        value: audit
+      - key: PG_SCHEMA
+        value: audit
+      - key: DATABASE_URL
+        sync: false
+      - key: BUS_URL
+        fromService:
+          type: web
+          name: scw-identity
+          envVarKey: BUS_URL
+      - key: WEB_ORIGIN
+        fromService:
+          type: web
+          name: scw-identity
+          envVarKey: WEB_ORIGIN
+      - key: JWT_PUBLIC_KEY
+        fromService:
+          type: web
+          name: scw-identity
+          envVarKey: JWT_PUBLIC_KEY
+      - key: AUDIT_SIGNING_KEY
+        fromService:
+          type: web
+          name: scw-signing
+          envVarKey: AUDIT_SIGNING_KEY
+      - key: SIGNING_URL
+        fromService:
+          type: web
+          name: scw-signing
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: AUDIT_RABBITMQ_MANAGEMENT_URL
+        sync: false
+  - type: web
+    name: scw-gateway
+    runtime: docker
+    plan: free
+    region: singapore
+    repo: https://github.com/Tunhoclaptrinh/smart-contract-services
+    branch: main
+    dockerContext: .
+    dockerfilePath: ./gateway/Dockerfile
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "10000"
+      - key: GATEWAY_HOST
+        value: 0.0.0.0
+      - key: GATEWAY_TIMEOUT_MS
+        value: "110000"
+      - key: GATEWAY_RATE_LIMIT
+        value: "600"
+      - key: WEB_ORIGIN
+        fromService:
+          type: web
+          name: scw-identity
+          envVarKey: WEB_ORIGIN
+      - key: JWT_PUBLIC_KEY
+        fromService:
+          type: web
+          name: scw-identity
+          envVarKey: JWT_PUBLIC_KEY
+      - key: IDENTITY_URL
+        fromService:
+          type: web
+          name: scw-identity
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: CONTRACT_URL
+        fromService:
+          type: web
+          name: scw-contract
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: SIGNING_URL
+        fromService:
+          type: web
+          name: scw-signing
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: EXECUTION_URL
+        fromService:
+          type: web
+          name: scw-execution
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: DECISION_URL
+        fromService:
+          type: web
+          name: scw-decision
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: PAYMENT_URL
+        fromService:
+          type: web
+          name: scw-payment
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: AUDIT_URL
+        fromService:
+          type: web
+          name: scw-audit
+          envVarKey: RENDER_EXTERNAL_URL

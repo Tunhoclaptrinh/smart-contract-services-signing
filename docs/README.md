@@ -3,7 +3,16 @@
 Mọi tài liệu chung nằm ở đây (nhánh `base`, có trong mọi repo service). Đọc theo thứ tự của vai trò
 mình; mỗi tệp tự nói tệp nào đọc tiếp.
 
-## Bắt đầu từ đây
+## Hệ thống hiện tại và nguồn gốc
+
+- [BAN_DO_MINH_CHUNG.md](BAN_DO_MINH_CHUNG.md): các repo, hiện thực và kiểm thử theo quyết định kỹ thuật.
+- [HE_THONG.md](HE_THONG.md): API, dữ liệu, luồng token và cách triển khai.
+- [NGUON_GOC.md](NGUON_GOC.md): phần kế thừa, phần thích nghi và cách đọc tài liệu lịch sử.
+
+Các tài liệu nhiệm vụ và kế hoạch bên dưới phục vụ quá trình phát triển; trạng thái triển khai
+cần đối chiếu mã, `SERVICE.md`, OpenAPI và CI của phiên bản đang xem.
+
+## Bắt đầu làm việc
 
 1. **`NHIEM_VU.md`** (10 phút): làm gì, ai làm gì, ai cần gì của ai, làm theo thứ tự nào, tự kiểm ra sao.
 2. **Thẻ nhiệm vụ của bạn** `nhiem-vu/TV<số>.md`: việc theo thứ tự có tiêu chí xong, phối hợp, quy tắc
