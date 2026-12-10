@@ -1,0 +1,155 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net"><diagram id="ky" name="Ký tuần tự và kích hoạt hợp đồng">
+    <mxGraphModel page="1" pageScale="1" pageWidth="1522" pageHeight="706" grid="1" gridSize="10" background="#ffffff">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <object id="TITLE" label="Ký tuần tự và kích hoạt hợp đồng" bpmnType="text">
+          <mxCell vertex="1" parent="1" style="text;html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=14;fontColor=#172b42;strokeColor=#334155;strokeWidth=1.5;fillColor=#ffffff;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=25;fontStyle=1;">
+            <mxGeometry x="40" y="25" width="1420" height="50" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="P" label="Hợp đồng theo mốc (SCW)" bpmnType="participant" blackBox="false">
+          <mxCell vertex="1" parent="1" style="swimlane;html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=14;fontColor=#172b42;strokeColor=#334155;strokeWidth=1.5;fillColor=#e2e8f0;horizontal=0;startSize=48;container=1;collapsible=0;recursiveResize=0;fontStyle=1;swimlaneFillColor=#ffffff;">
+            <mxGeometry x="40" y="90" width="1420" height="540" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="A" label="Bên mua" bpmnType="lane">
+          <mxCell vertex="1" parent="P" style="swimlane;html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=14;fontColor=#172b42;strokeColor=#334155;strokeWidth=1.5;fillColor=#e2e8f0;horizontal=0;startSize=36;container=1;collapsible=0;recursiveResize=0;fontStyle=1;swimlaneFillColor=#ffffff;">
+            <mxGeometry x="48" y="0" width="1372" height="180" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="B" label="Nhà cung cấp" bpmnType="lane">
+          <mxCell vertex="1" parent="P" style="swimlane;html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=14;fontColor=#172b42;strokeColor=#334155;strokeWidth=1.5;fillColor=#e2e8f0;horizontal=0;startSize=36;container=1;collapsible=0;recursiveResize=0;fontStyle=1;swimlaneFillColor=#ffffff;">
+            <mxGeometry x="48" y="180" width="1372" height="180" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="S" label="Hệ thống" bpmnType="lane">
+          <mxCell vertex="1" parent="P" style="swimlane;html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=14;fontColor=#172b42;strokeColor=#334155;strokeWidth=1.5;fillColor=#e2e8f0;horizontal=0;startSize=36;container=1;collapsible=0;recursiveResize=0;fontStyle=1;swimlaneFillColor=#ffffff;">
+            <mxGeometry x="48" y="360" width="1372" height="180" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="s" label="Cần ký hợp đồng" bpmnType="startEvent">
+          <mxCell vertex="1" parent="A" style="html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=12;fontColor=#172b42;strokeColor=#334155;strokeWidth=1.5;fillColor=#bbf7d0;shape=mxgraph.bpmn.event;perimeter=ellipsePerimeter;aspect=fixed;outlineConnect=0;verticalLabelPosition=bottom;verticalAlign=top;labelWidth=145;spacingTop=8;outline=standard;symbol=general;">
+            <mxGeometry x="62" y="71" width="38" height="38" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="soan" label="Soạn hợp đồng,&#10;khai mốc" bpmnType="userTask">
+          <mxCell vertex="1" parent="A" style="html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=14;fontColor=#172b42;strokeColor=#334155;strokeWidth=1.5;fillColor=#dbeafe;shape=mxgraph.bpmn.task2;rectStyle=rounded;arcSize=10;container=1;collapsible=0;spacingTop=8;taskMarker=user;">
+            <mxGeometry x="142" y="49" width="185" height="82" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="gui" label="Chuyển sang ký" bpmnType="userTask">
+          <mxCell vertex="1" parent="A" style="html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=14;fontColor=#172b42;strokeColor=#334155;strokeWidth=1.5;fillColor=#dbeafe;shape=mxgraph.bpmn.task2;rectStyle=rounded;arcSize=10;container=1;collapsible=0;spacingTop=8;taskMarker=user;">
+            <mxGeometry x="372" y="49" width="185" height="82" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="mo" label="Khoá hợp đồng,&#10;đóng băng văn bản" bpmnType="serviceTask">
+          <mxCell vertex="1" parent="S" style="html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=14;fontColor=#172b42;strokeColor=#334155;strokeWidth=1.5;fillColor=#dbeafe;shape=mxgraph.bpmn.task2;rectStyle=rounded;arcSize=10;container=1;collapsible=0;spacingTop=8;taskMarker=service;">
+            <mxGeometry x="372" y="49" width="185" height="82" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="kyA" label="Ký theo lượt" bpmnType="userTask">
+          <mxCell vertex="1" parent="A" style="html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=14;fontColor=#172b42;strokeColor=#334155;strokeWidth=1.5;fillColor=#dbeafe;shape=mxgraph.bpmn.task2;rectStyle=rounded;arcSize=10;container=1;collapsible=0;spacingTop=8;taskMarker=user;">
+            <mxGeometry x="602" y="49" width="185" height="82" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="kyB" label="Xem văn bản,&#10;ký hoặc từ chối" bpmnType="userTask">
+          <mxCell vertex="1" parent="B" style="html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=14;fontColor=#172b42;strokeColor=#334155;strokeWidth=1.5;fillColor=#dbeafe;shape=mxgraph.bpmn.task2;rectStyle=rounded;arcSize=10;container=1;collapsible=0;spacingTop=8;taskMarker=user;">
+            <mxGeometry x="602" y="49" width="185" height="82" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="g" label="Đồng ý ký?" bpmnType="exclusiveGateway">
+          <mxCell vertex="1" parent="B" style="html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=14;fontColor=#172b42;strokeColor=#334155;strokeWidth=1.5;fillColor=#fef08a;shape=mxgraph.bpmn.gateway2;perimeter=rhombusPerimeter;verticalLabelPosition=top;verticalAlign=bottom;labelWidth=150;spacingBottom=10;gwType=exclusive;outline=none;symbol=none;">
+            <mxGeometry x="857" y="63" width="54" height="54" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="kich" label="Niêm phong, kích hoạt,&#10;sinh các mốc" bpmnType="serviceTask">
+          <mxCell vertex="1" parent="S" style="html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=14;fontColor=#172b42;strokeColor=#334155;strokeWidth=1.5;fillColor=#dbeafe;shape=mxgraph.bpmn.task2;rectStyle=rounded;arcSize=10;container=1;collapsible=0;spacingTop=8;taskMarker=service;">
+            <mxGeometry x="982" y="49" width="185" height="82" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="e" label="Hợp đồng&#10;có hiệu lực" bpmnType="endEvent">
+          <mxCell vertex="1" parent="S" style="html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=12;fontColor=#172b42;strokeColor=#334155;strokeWidth=1.5;fillColor=#fecaca;shape=mxgraph.bpmn.event;perimeter=ellipsePerimeter;aspect=fixed;outlineConnect=0;verticalLabelPosition=bottom;verticalAlign=top;labelWidth=145;spacingTop=8;outline=end;symbol=general;">
+            <mxGeometry x="1252" y="71" width="38" height="38" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="f1" label="" bpmnType="sequenceFlow">
+          <mxCell edge="1" parent="A" source="s" target="soan" style="html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=14;fontColor=#172b42;strokeColor=#334155;strokeWidth=1.5;fillColor=#ffffff;edgeStyle=none;rounded=0;whiteSpace=nowrap;fontSize=12;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;dashed=0;endArrow=blockThin;endFill=1;endSize=8;startArrow=none;">
+            <mxGeometry relative="1" as="geometry">
+              <mxPoint x="0" y="-14" as="offset" />
+            </mxGeometry>
+          </mxCell>
+        </object>
+        <object id="f2" label="" bpmnType="sequenceFlow">
+          <mxCell edge="1" parent="A" source="soan" target="gui" style="html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=14;fontColor=#172b42;strokeColor=#334155;strokeWidth=1.5;fillColor=#ffffff;edgeStyle=none;rounded=0;whiteSpace=nowrap;fontSize=12;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;dashed=0;endArrow=blockThin;endFill=1;endSize=8;startArrow=none;">
+            <mxGeometry relative="1" as="geometry">
+              <mxPoint x="0" y="-14" as="offset" />
+            </mxGeometry>
+          </mxCell>
+        </object>
+        <object id="f3" label="" bpmnType="sequenceFlow">
+          <mxCell edge="1" parent="P" source="gui" target="mo" style="html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=14;fontColor=#172b42;strokeColor=#334155;strokeWidth=1.5;fillColor=#ffffff;edgeStyle=none;rounded=0;whiteSpace=nowrap;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;dashed=0;endArrow=blockThin;endFill=1;endSize=8;startArrow=none;">
+            <mxGeometry relative="1" as="geometry">
+              <mxPoint x="0" y="-14" as="offset" />
+            </mxGeometry>
+          </mxCell>
+        </object>
+        <object id="f4" label="" bpmnType="sequenceFlow">
+          <mxCell edge="1" parent="P" source="mo" target="kyA" style="html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=14;fontColor=#172b42;strokeColor=#334155;strokeWidth=1.5;fillColor=#ffffff;edgeStyle=none;rounded=0;whiteSpace=nowrap;fontSize=12;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;dashed=0;endArrow=blockThin;endFill=1;endSize=8;startArrow=none;">
+            <mxGeometry relative="1" as="geometry">
+              <Array as="points">
+                <mxPoint x="627" y="450" />
+                <mxPoint x="627" y="90" />
+              </Array>
+              <mxPoint x="0" y="-14" as="offset" />
+            </mxGeometry>
+          </mxCell>
+        </object>
+        <object id="f5" label="" bpmnType="sequenceFlow">
+          <mxCell edge="1" parent="P" source="kyA" target="kyB" style="html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=14;fontColor=#172b42;strokeColor=#334155;strokeWidth=1.5;fillColor=#ffffff;edgeStyle=none;rounded=0;whiteSpace=nowrap;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;dashed=0;endArrow=blockThin;endFill=1;endSize=8;startArrow=none;">
+            <mxGeometry relative="1" as="geometry">
+              <mxPoint x="0" y="-14" as="offset" />
+            </mxGeometry>
+          </mxCell>
+        </object>
+        <object id="f6" label="" bpmnType="sequenceFlow">
+          <mxCell edge="1" parent="B" source="kyB" target="g" style="html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=14;fontColor=#172b42;strokeColor=#334155;strokeWidth=1.5;fillColor=#ffffff;edgeStyle=none;rounded=0;whiteSpace=nowrap;fontSize=12;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;dashed=0;endArrow=blockThin;endFill=1;endSize=8;startArrow=none;">
+            <mxGeometry relative="1" as="geometry">
+              <mxPoint x="0" y="-14" as="offset" />
+            </mxGeometry>
+          </mxCell>
+        </object>
+        <object id="f7" label="Ký" bpmnType="sequenceFlow" conditionExpression="agreed">
+          <mxCell edge="1" parent="P" source="g" target="kich" style="html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=14;fontColor=#172b42;strokeColor=#334155;strokeWidth=1.5;fillColor=#ffffff;edgeStyle=none;rounded=0;whiteSpace=nowrap;fontSize=12;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;dashed=0;endArrow=blockThin;endFill=1;endSize=8;startArrow=none;">
+            <mxGeometry relative="1" as="geometry">
+              <Array as="points">
+                <mxPoint x="990" y="270" />
+                <mxPoint x="990" y="450" />
+              </Array>
+              <mxPoint x="0" y="45" as="offset" />
+            </mxGeometry>
+          </mxCell>
+        </object>
+        <object id="f8" label="Từ chối: sửa lại hồ sơ" bpmnType="sequenceFlow" conditionExpression="rejected">
+          <mxCell edge="1" parent="P" source="g" target="soan" style="html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=14;fontColor=#172b42;strokeColor=#334155;strokeWidth=1.5;fillColor=#ffffff;edgeStyle=none;rounded=0;whiteSpace=nowrap;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryX=0.5;entryY=0;dashed=0;endArrow=blockThin;endFill=1;endSize=8;startArrow=none;">
+            <mxGeometry relative="1" as="geometry">
+              <Array as="points">
+                <mxPoint x="932" y="32" />
+                <mxPoint x="282" y="32" />
+              </Array>
+              <mxPoint x="0" y="-14" as="offset" />
+            </mxGeometry>
+          </mxCell>
+        </object>
+        <object id="f9" label="" bpmnType="sequenceFlow">
+          <mxCell edge="1" parent="S" source="kich" target="e" style="html=0;whiteSpace=wrap;fontFamily=Arial;fontSize=14;fontColor=#172b42;strokeColor=#334155;strokeWidth=1.5;fillColor=#ffffff;edgeStyle=none;rounded=0;whiteSpace=nowrap;fontSize=12;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;dashed=0;endArrow=blockThin;endFill=1;endSize=8;startArrow=none;">
+            <mxGeometry relative="1" as="geometry">
+              <mxPoint x="0" y="-14" as="offset" />
+            </mxGeometry>
+          </mxCell>
+        </object>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  </mxfile>

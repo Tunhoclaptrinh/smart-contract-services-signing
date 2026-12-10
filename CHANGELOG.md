@@ -2,6 +2,10 @@
 
 Mỗi bước dựng phần nền ghi một mục; mới nhất ở trên.
 
+- **feat(seed): seed-demo staffs contracts the way the web's sample does and adds signed ones** — 10 hợp đồng mẫu đủ trạng thái (3 bản nháp trong đó một theo mẫu Tuỳ chỉnh, đang rà soát, yêu cầu sửa, 2 đã đồng ý, 2 đang hiệu lực đã ký thật qua signing, 1 đã huỷ), hai nhà cung cấp, chính sách duyệt khác nhau; người làm theo bên của chứng từ (BR-A06), chủ hợp đồng và vai trò duyệt của chính sách không tự duyệt việc mình làm (BR-A07). Cần identity có danh bạ mẫu đầy đủ vai trò
+
+- **fix(deploy): wire evidence authorization and durable bank startup** — Render cấp `EXECUTION_URL` cho Signing; Payment chọn SIMULATOR/PostgreSQL rõ ràng, chờ khởi tạo kho giao dịch trước khi mở API và đóng simulator khi dừng. Không dùng nhánh RAM mặc định sau khi Payment đã bổ sung kho bền vững.
+
 - **fix(test): mutate decoded JWT signature in service smoke check** — đổi một byte chữ ký thay vì thay hai ký tự cuối base64url, tránh ca token giả vẫn có chữ ký gốc do các bit đệm; vẫn yêu cầu HTTP 401 và `INVALID_SESSION`.
 
 - **docs(core): map current service implementation and source lineage** — README dẫn tới chín repo, bảng minh chứng trỏ mã/kiểm thử, nguồn kế thừa được phân định rõ; đánh dấu tài liệu khởi tạo và cập nhật bảng phạm vi service từ hiện thực đã có.

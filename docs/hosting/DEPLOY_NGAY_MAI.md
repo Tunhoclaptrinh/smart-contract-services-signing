@@ -18,7 +18,10 @@ Trước khi làm bước 1, phần mã cần được tích hợp theo đúng t
 | Signing bền vững | `feat/signing-durable-cloud-storage` → `main` ở repo Signing | Có `service/src/document-blob-store.ts` |
 | Web Vercel | `core/vercel-deploy` → `base` → sync `main` ở repo web | Có `vercel.json`, `scripts/configure-vercel.mjs` và các màn nghiệp vụ |
 
-Các thay đổi này chưa tự merge. Khi mục 0 chưa hoàn tất, đừng tạo Blueprint từ `main` vì bản đó
+Cập nhật sau rà soát 09/12: backend #53 và web #103 đã sync, các PR hosting gốc đã merge.
+Các nhánh đồng bộ bổ sung và hai sửa Blueprint mới đã kiểm cục bộ, chưa push/merge; xem
+[báo cáo rà soát trước deploy](RA_SOAT_TRUOC_DEPLOY_20261209.md) để chốt đúng phiên bản.
+Khi mục 0 chưa hoàn tất, đừng tạo Blueprint từ `main` vì bản đó
 có thể thiếu file hoặc tính năng cần thiết. Chassis mới cũng cần được các repo service đồng bộ
 qua quy trình hiện có. Đây là việc tích hợp mã cần chốt trước buổi deploy, không phải lỗi tài khoản cloud.
 

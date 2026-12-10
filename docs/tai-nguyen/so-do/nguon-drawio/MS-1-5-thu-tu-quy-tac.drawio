@@ -1,0 +1,104 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net"><diagram id="MS-1-5-thu-tu-quy-tac" name="UML activity: thứ tự áp luật chấm mốc">
+    <mxGraphModel page="1" background="#ffffff" grid="1" gridSize="10" pageScale="1" pageWidth="960" pageHeight="1043">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="v1" value="&lt;b&gt;UML activity: thứ tự áp luật chấm mốc&lt;/b&gt;" style="fontFamily=Arial;html=1;text;align=left;verticalAlign=middle;fontSize=22;fontColor=#172b42;" vertex="1" parent="1">
+          <mxGeometry x="30" y="14" width="860" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="s" value="" style="fontFamily=Arial;html=1;ellipse;fillColor=#334155;strokeColor=#334155;fontColor=#172b42;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="287" y="70" width="26" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="b10" value="B10: đang&lt;br&gt;tranh chấp?" style="fontFamily=Arial;html=1;rhombus;whiteSpace=wrap;fillColor=#fff7cc;strokeColor=#334155;fontColor=#172b42;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="180" y="140" width="240" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="rb10" value="HOLD" style="fontFamily=Arial;html=1;rounded=1;arcSize=30;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#334155;fontColor=#172b42;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="620" y="162" width="200" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="b20" value="B20: có phiếu&lt;br&gt;từ chối?" style="fontFamily=Arial;html=1;rhombus;whiteSpace=wrap;fillColor=#fff7cc;strokeColor=#334155;fontColor=#172b42;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="180" y="290" width="240" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="rb20" value="REJECT" style="fontFamily=Arial;html=1;rounded=1;arcSize=30;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#334155;fontColor=#172b42;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="620" y="312" width="200" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="b30" value="B30–B50: sai bên,&lt;br&gt;thiếu chứng từ,&lt;br&gt;thiếu phiếu?" style="fontFamily=Arial;html=1;rhombus;whiteSpace=wrap;fillColor=#fff7cc;strokeColor=#334155;fontColor=#172b42;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="180" y="440" width="240" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="rb30" value="HOLD" style="fontFamily=Arial;html=1;rounded=1;arcSize=30;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#334155;fontColor=#172b42;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="620" y="462" width="200" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="b60" value="B60: trễ quá&lt;br&gt;ân hạn?" style="fontFamily=Arial;html=1;rhombus;whiteSpace=wrap;fillColor=#fff7cc;strokeColor=#334155;fontColor=#172b42;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="180" y="590" width="240" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="rb60" value="PENALTY&lt;br&gt;(phạt có trần)" style="fontFamily=Arial;html=1;rounded=1;arcSize=30;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#334155;fontColor=#172b42;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="620" y="612" width="200" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="b70" value="B70: đủ mọi&lt;br&gt;điều kiện?" style="fontFamily=Arial;html=1;rhombus;whiteSpace=wrap;fillColor=#fff7cc;strokeColor=#334155;fontColor=#172b42;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="180" y="740" width="240" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="rb70" value="RELEASE" style="fontFamily=Arial;html=1;rounded=1;arcSize=30;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#334155;fontColor=#172b42;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="620" y="762" width="200" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="b80" value="B80: HOLD" style="fontFamily=Arial;html=1;rounded=1;arcSize=30;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#334155;fontColor=#172b42;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="200" y="900" width="200" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="e14" value="" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="s" target="b10">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e15" value="[có]" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="b10" target="rb10">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e16" value="[có]" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="b20" target="rb20">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e17" value="[không]" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="b10" target="b20">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e18" value="[có]" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="b30" target="rb30">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e19" value="[không]" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="b20" target="b30">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e20" value="[có]" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="b60" target="rb60">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e21" value="[không]" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="b30" target="b60">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e22" value="[có]" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="b70" target="rb70">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e23" value="[không]" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="b60" target="b70">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e24" value="[không]" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="b70" target="b80">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  </mxfile>

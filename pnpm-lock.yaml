@@ -191,6 +191,12 @@ importers:
         specifier: ^8.46.0
         version: 8.74.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3)
 
+  gateway:
+    dependencies:
+      '@sc/nest-common':
+        specifier: workspace:*
+        version: link:../packages/nest-common
+
   packages/nest-common:
     dependencies:
       '@nestjs/common':

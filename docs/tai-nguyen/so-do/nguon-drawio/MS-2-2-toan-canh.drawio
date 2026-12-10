@@ -1,0 +1,145 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net"><diagram id="l2a" name="C4 mức 2: Container và lời gọi đồng bộ">
+    <mxGraphModel page="1" pageWidth="1761" pageHeight="1260" background="#ffffff" grid="1" gridSize="10" pageScale="1">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="&lt;b&gt;C4 mức 2: Container và lời gọi đồng bộ&lt;/b&gt;" style="text;fontFamily=Arial;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontColor=#172b42;fontSize=13;fontSize=24;" vertex="1" parent="1">
+          <mxGeometry x="30" y="16" width="1660" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="user" value="&lt;b style=&quot;font-size:16px&quot;&gt;Người dùng&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px&quot;&gt;[Person]&lt;/span&gt;" style="fontFamily=Arial;html=1;whiteSpace=wrap;fillColor=#08427B;strokeColor=#052E56;fontColor=#ffffff;align=center;verticalAlign=middle;spacing=8;shape=mxgraph.c4.person2;" vertex="1" parent="1">
+          <mxGeometry x="700" y="74" width="260" height="106" as="geometry" />
+        </mxCell>
+        <mxCell id="spa" value="&lt;b style=&quot;font-size:16px&quot;&gt;Web SPA&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px&quot;&gt;[Container · React 19, Vite 8, TypeScript]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;Giao diện theo vai trò&lt;/span&gt;" style="fontFamily=Arial;html=1;whiteSpace=wrap;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;align=center;verticalAlign=middle;spacing=8;rounded=1;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="680" y="240" width="300" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="gw" value="&lt;b style=&quot;font-size:16px&quot;&gt;API Gateway&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px&quot;&gt;[Container · Node 24, node:http]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;Định tuyến, kiểm JWT, giới hạn tần suất, CORS&lt;/span&gt;" style="fontFamily=Arial;html=1;whiteSpace=wrap;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;align=center;verticalAlign=middle;spacing=8;rounded=1;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="680" y="400" width="300" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="svc" value="&lt;b&gt;Bảy service nghiệp vụ và định danh&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px&quot;&gt;[Smart Contract Workflow]&lt;/span&gt;" style="fontFamily=Arial;html=1;whiteSpace=wrap;rounded=0;dashed=1;dashPattern=8 5;fillColor=none;strokeColor=#555555;fontColor=#333333;align=left;verticalAlign=bottom;spacing=10;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="50" y="570" width="1380" height="530" as="geometry" />
+        </mxCell>
+        <mxCell id="identity" value="&lt;b style=&quot;font-size:16px&quot;&gt;identity&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px&quot;&gt;[Container · NestJS]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;Tài khoản, phiên, quyền, JWKS&lt;/span&gt;" style="fontFamily=Arial;html=1;whiteSpace=wrap;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;align=center;verticalAlign=middle;spacing=8;rounded=1;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="100" y="620" width="250" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="contract" value="&lt;b style=&quot;font-size:16px&quot;&gt;contract&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px&quot;&gt;[Container · NestJS]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;Mẫu và bản nháp hợp đồng&lt;/span&gt;" style="fontFamily=Arial;html=1;whiteSpace=wrap;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;align=center;verticalAlign=middle;spacing=8;rounded=1;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="450" y="620" width="250" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="signing" value="&lt;b style=&quot;font-size:16px&quot;&gt;signing&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px&quot;&gt;[Container · NestJS]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;Tài liệu, ký, xác minh&lt;/span&gt;" style="fontFamily=Arial;html=1;whiteSpace=wrap;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;align=center;verticalAlign=middle;spacing=8;rounded=1;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="800" y="620" width="250" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="audit" value="&lt;b style=&quot;font-size:16px&quot;&gt;audit&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px&quot;&gt;[Container · NestJS]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;Nhật ký, neo, thông báo, DLQ&lt;/span&gt;" style="fontFamily=Arial;html=1;whiteSpace=wrap;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;align=center;verticalAlign=middle;spacing=8;rounded=1;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="1150" y="620" width="250" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="decision" value="&lt;b style=&quot;font-size:16px&quot;&gt;decision&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px&quot;&gt;[Container · Python, FastAPI]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;Chấm mốc theo bộ luật&lt;/span&gt;" style="fontFamily=Arial;html=1;whiteSpace=wrap;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;align=center;verticalAlign=middle;spacing=8;rounded=1;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="100" y="880" width="250" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="execution" value="&lt;b style=&quot;font-size:16px&quot;&gt;execution&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px&quot;&gt;[Container · NestJS]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;Mốc, chứng từ, duyệt, tranh chấp&lt;/span&gt;" style="fontFamily=Arial;html=1;whiteSpace=wrap;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;align=center;verticalAlign=middle;spacing=8;rounded=1;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="450" y="880" width="250" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="payment" value="&lt;b style=&quot;font-size:16px&quot;&gt;payment&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px&quot;&gt;[Container · NestJS]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;Lệnh chi, đối soát&lt;/span&gt;" style="fontFamily=Arial;html=1;whiteSpace=wrap;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;align=center;verticalAlign=middle;spacing=8;rounded=1;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="800" y="880" width="250" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="bank" value="&lt;b style=&quot;font-size:16px&quot;&gt;Ngân hàng&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px&quot;&gt;[External · mô phỏng, cùng container payment]&lt;/span&gt;" style="fontFamily=Arial;html=1;whiteSpace=wrap;fillColor=#8C8C8C;strokeColor=#666666;fontColor=#ffffff;align=center;verticalAlign=middle;spacing=8;rounded=1;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="1460" y="880" width="230" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="r1" value="Dùng [HTTPS]" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;strokeColor=#555555;strokeWidth=1.3;endArrow=blockThin;endFill=1;endSize=9;fontSize=12;fontColor=#222222;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="user" target="spa">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="r2" value="Gọi /api/v1 [JSON/HTTP]" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;strokeColor=#555555;strokeWidth=1.3;endArrow=blockThin;endFill=1;endSize=9;fontSize=12;fontColor=#222222;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="spa" target="gw">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="r3" value="Chuyển tiếp theo tiền tố đường dẫn [HTTP]" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;strokeColor=#555555;strokeWidth=1.3;endArrow=blockThin;endFill=1;endSize=9;fontSize=12;fontColor=#222222;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5652173913043478;entryY=0;" edge="1" parent="1" source="gw" target="svc">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="r4" value="Khoá,&lt;br&gt;kích hoạt" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;strokeColor=#555555;strokeWidth=1.3;endArrow=blockThin;endFill=1;endSize=9;fontSize=12;fontColor=#222222;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="signing" target="contract">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="r5" value="Lấy tên người ký" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;strokeColor=#555555;strokeWidth=1.3;endArrow=blockThin;endFill=1;endSize=9;fontSize=12;fontColor=#222222;labelBackgroundColor=#ffffff;exitX=0.2;exitY=0;entryX=0.8;entryY=0;" edge="1" parent="1" source="signing" target="identity">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <Array as="points">
+              <mxPoint x="850" y="598" />
+              <mxPoint x="300" y="598" />
+            </Array>
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="r6" value="Ký chứng&lt;br&gt;thực neo" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;strokeColor=#555555;strokeWidth=1.3;endArrow=blockThin;endFill=1;endSize=9;fontSize=12;fontColor=#222222;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="audit" target="signing">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="r7" value="Đọc quyền&lt;br&gt;hiện hành" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;strokeColor=#555555;strokeWidth=1.3;endArrow=blockThin;endFill=1;endSize=9;fontSize=12;fontColor=#222222;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="decision" target="identity">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="r8" value="Chấm mốc" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;strokeColor=#555555;strokeWidth=1.3;endArrow=blockThin;endFill=1;endSize=9;fontSize=12;fontColor=#222222;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="execution" target="decision">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="r9" value="Đọc, giữ&lt;br&gt;chỗ mốc" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;strokeColor=#555555;strokeWidth=1.3;endArrow=blockThin;endFill=1;endSize=9;fontSize=12;fontColor=#222222;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="payment" target="execution">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="r10" value="Đọc quyết định đã ghim" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;strokeColor=#555555;strokeWidth=1.3;endArrow=blockThin;endFill=1;endSize=9;fontSize=12;fontColor=#222222;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=1;" edge="1" parent="1" source="payment" target="decision">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <Array as="points">
+              <mxPoint x="925" y="1035" />
+              <mxPoint x="225" y="1035" />
+            </Array>
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="r11" value="Đối chiếu tệp chứng từ" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;strokeColor=#555555;strokeWidth=1.3;endArrow=blockThin;endFill=1;endSize=9;fontSize=12;fontColor=#222222;labelBackgroundColor=#ffffff;exitX=0.7;exitY=0;entryX=0.3;entryY=1;" edge="1" parent="1" source="execution" target="signing">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <Array as="points">
+              <mxPoint x="625" y="810" />
+              <mxPoint x="875" y="810" />
+            </Array>
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="r12" value="Chuyển tiền [HTTP]" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;strokeColor=#555555;strokeWidth=1.3;endArrow=blockThin;endFill=1;endSize=9;fontSize=12;fontColor=#222222;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="payment" target="bank">
+          <mxGeometry relative="1" x="0.55" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="lg" value="&lt;b&gt;Chú giải&lt;/b&gt;" style="text;fontFamily=Arial;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontColor=#172b42;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="30" y="1130" width="100" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_person" value="" style="rounded=1;fillColor=#08427B;strokeColor=#052E56;" vertex="1" parent="1">
+          <mxGeometry x="110" y="1133" width="22" height="15" as="geometry" />
+        </mxCell>
+        <mxCell id="lgt_person" value="Người dùng" style="text;fontFamily=Arial;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontColor=#172b42;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="138" y="1130" width="190" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_container" value="" style="rounded=1;fillColor=#438DD5;strokeColor=#2E6295;" vertex="1" parent="1">
+          <mxGeometry x="330" y="1133" width="22" height="15" as="geometry" />
+        </mxCell>
+        <mxCell id="lgt_container" value="Container" style="text;fontFamily=Arial;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontColor=#172b42;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="358" y="1130" width="190" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_ext" value="" style="rounded=1;fillColor=#8C8C8C;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="550" y="1133" width="22" height="15" as="geometry" />
+        </mxCell>
+        <mxCell id="lgt_ext" value="Hệ thống ngoài / mô phỏng" style="text;fontFamily=Arial;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontColor=#172b42;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="578" y="1130" width="190" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_note" value="Mũi tên: hướng gọi hoặc hướng dữ liệu; nhãn ghi việc làm [giao thức]. Mọi lời gọi giữa các service là HTTP/JSON. Việc tải khoá JWKS từ identity không vẽ." style="text;fontFamily=Arial;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontColor=#172b42;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="30" y="1156" width="1660" height="20" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  </mxfile>
