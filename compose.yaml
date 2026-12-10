@@ -1,0 +1,233 @@
+# The whole system on one machine (MS-R7): clone the repositories side by side
+# (docs/HE_THONG.md), `cp .env.example .env` if you want to change defaults, then
+#   docker compose up --build --wait
+# Web and Postman call the gateway only (http://127.0.0.1:3000/api/v1); services publish no port.
+# Each service has its own database (MS-R2), created by infra/postgres-init.sql.
+name: smart-contract
+x-service: &service
+  restart: unless-stopped
+  networks: [backend]
+  depends_on:
+    postgres: { condition: service_healthy }
+    rabbitmq: { condition: service_healthy }
+services:
+  postgres:
+    image: postgres:17.6
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: platform
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-platform-dev}
+      POSTGRES_DB: platform
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/postgres-init.sql:/docker-entrypoint-initdb.d/10-databases.sql:ro
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "platform", "-d", "platform"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Event bus (outbox relay, consumers, dead-letter queues). Management UI: http://127.0.0.1:15672
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: scw
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-scw-dev}
+    ports: ["127.0.0.1:${RABBITMQ_UI_PORT:-15672}:15672"]
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+      # Pre-declare scw.events, scw.dlx, audit.all and audit.all.dlq (definitions.local.path / load_definitions).
+      - ./infra/rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+      - ./infra/rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-definitions.conf:ro
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      start_period: 30s
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  identity:
+    <<: *service
+    build: { context: ../btl-backend-identity, dockerfile: service/Dockerfile }
+    environment:
+      SERVICE_NAME: identity
+      BUS_URL: amqp://scw:${RABBITMQ_PASSWORD:-scw-dev}@rabbitmq:5672
+      STORAGE_DRIVER: postgres
+      DATABASE_URL: postgres://identity:${IDENTITY_DB_PASSWORD:-identity-dev}@postgres:5432/identity
+      PG_SCHEMA: identity
+      # Demo stack: the signing key is generated once and kept on the volume. Production passes
+      # JWT_PRIVATE_KEY instead.
+      JWT_GENERATE_KEY: "true"
+      JWT_KEY_DIR: /data/jwt
+      SEED_PASSWORD: ${SEED_PASSWORD:-Passw0rd!}
+      DEMO_LOGIN: ${DEMO_LOGIN:-true}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://127.0.0.1:5173}
+      AUTH_RATE_LIMIT: ${AUTH_RATE_LIMIT:-30}
+      # Sign-in with GitHub or Google: a provider shows on the web only when both its id and secret
+      # are set in .env. Register the OAuth app with the callback
+      # http://127.0.0.1:3000/api/v1/auth/oauth/<github|google>/callback.
+      OAUTH_GITHUB_CLIENT_ID: ${OAUTH_GITHUB_CLIENT_ID:-}
+      OAUTH_GITHUB_CLIENT_SECRET: ${OAUTH_GITHUB_CLIENT_SECRET:-}
+      OAUTH_GOOGLE_CLIENT_ID: ${OAUTH_GOOGLE_CLIENT_ID:-}
+      OAUTH_GOOGLE_CLIENT_SECRET: ${OAUTH_GOOGLE_CLIENT_SECRET:-}
+      OAUTH_REDIRECT_BASE_URL: ${OAUTH_REDIRECT_BASE_URL:-}
+      # The mock provider URLs (OAUTH_*_BASE_URL) stay out: identity reads an empty one as set.
+    volumes: ["identity-data:/data"]
+
+  contract:
+    <<: *service
+    build: { context: ../btl-backend-contract, dockerfile: service/Dockerfile }
+    environment:
+      SERVICE_NAME: contract
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      MILESTONE_READER_MODEL: ${MILESTONE_READER_MODEL:-}
+      BUS_URL: amqp://scw:${RABBITMQ_PASSWORD:-scw-dev}@rabbitmq:5672
+      STORAGE_DRIVER: postgres
+      DATABASE_URL: postgres://contract:contract-dev@postgres:5432/contract
+      PG_SCHEMA: contract
+      JWKS_URL: http://identity:3000/api/v1/.well-known/jwks.json
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://127.0.0.1:5173}
+      # Service keys (docs/HE_THONG.md): one shared secret per caller → callee pair, sent as
+      # x-<caller>-key on the internal network only; the gateway drops them from outside requests.
+      SIGNING_CONTRACT_KEY: ${SIGNING_CONTRACT_KEY:-dev-signing-to-contract-key-000000000001}
+
+  signing:
+    <<: *service
+    build: { context: ../btl-backend-signing, dockerfile: service/Dockerfile }
+    environment:
+      SERVICE_NAME: signing
+      BUS_URL: amqp://scw:${RABBITMQ_PASSWORD:-scw-dev}@rabbitmq:5672
+      STORAGE_DRIVER: postgres
+      DATABASE_URL: postgres://signing:signing-dev@postgres:5432/signing
+      PG_SCHEMA: signing
+      JWKS_URL: http://identity:3000/api/v1/.well-known/jwks.json
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://127.0.0.1:5173}
+      CONTRACT_URL: http://contract:3000
+      EXECUTION_URL: http://execution:3000
+      # Signer display names come from the identity directory when a session is prepared.
+      IDENTITY_URL: http://identity:3000
+      # Service keys (docs/HE_THONG.md): one shared secret per caller → callee pair, sent as
+      # x-<caller>-key on the internal network only; the gateway drops them from outside requests.
+      SIGNING_CONTRACT_KEY: ${SIGNING_CONTRACT_KEY:-dev-signing-to-contract-key-000000000001}
+      AUDIT_SIGNING_KEY: ${AUDIT_SIGNING_KEY:-dev-audit-to-signing-key-0000000000000001}
+      # Ed25519 key that signs audit anchors. Demo stack: generated once on the volume below
+      # (the public keys stay under /data/trust across restarts). Production mounts its own file.
+      AUDIT_ATTESTATION_PRIVATE_KEY_FILE: /data/keys/audit-attestation.pem
+    # Uploaded documents, the trust store and the attestation keys outlive the container.
+    volumes: ["signing-data:/data"]
+    command:
+      - sh
+      - -c
+      - >-
+        node -e "const f=process.env.AUDIT_ATTESTATION_PRIVATE_KEY_FILE,fs=require('node:fs');
+        if(!fs.existsSync(f)){fs.mkdirSync(require('node:path').dirname(f),{recursive:true,mode:0o700});
+        fs.writeFileSync(f,require('node:crypto').generateKeyPairSync('ed25519').privateKey.export({type:'pkcs8',format:'pem'}),{mode:0o600})}"
+        && exec node service/dist/main.js
+
+  execution:
+    <<: *service
+    build: { context: ../btl-backend-execution, dockerfile: service/Dockerfile }
+    environment:
+      SERVICE_NAME: execution
+      BUS_URL: amqp://scw:${RABBITMQ_PASSWORD:-scw-dev}@rabbitmq:5672
+      STORAGE_DRIVER: postgres
+      DATABASE_URL: postgres://execution:execution-dev@postgres:5432/execution
+      PG_SCHEMA: execution
+      JWKS_URL: http://identity:3000/api/v1/.well-known/jwks.json
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://127.0.0.1:5173}
+      DECISION_URL: http://decision:3000
+      SIGNING_URL: http://signing:3000
+      # Service keys (docs/HE_THONG.md): one shared secret per caller → callee pair, sent as
+      # x-<caller>-key on the internal network only; the gateway drops them from outside requests.
+      EXECUTION_DECISION_KEY: ${EXECUTION_DECISION_KEY:-dev-execution-to-decision-key-0000000001}
+      EXECUTION_PAYMENT_KEY: ${EXECUTION_PAYMENT_KEY:-dev-payment-to-execution-key-00000000001}
+
+  payment:
+    <<: *service
+    build: { context: ../btl-backend-payment, dockerfile: service/Dockerfile }
+    environment:
+      SERVICE_NAME: payment
+      BUS_URL: amqp://scw:${RABBITMQ_PASSWORD:-scw-dev}@rabbitmq:5672
+      STORAGE_DRIVER: postgres
+      DATABASE_URL: postgres://payment:payment-dev@postgres:5432/payment
+      PG_SCHEMA: payment
+      JWKS_URL: http://identity:3000/api/v1/.well-known/jwks.json
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://127.0.0.1:5173}
+      EXECUTION_URL: http://execution:3000
+      DECISION_URL: http://decision:3000
+      # Service keys (docs/HE_THONG.md): one shared secret per caller → callee pair, sent as
+      # x-<caller>-key on the internal network only; the gateway drops them from outside requests.
+      EXECUTION_PAYMENT_KEY: ${EXECUTION_PAYMENT_KEY:-dev-payment-to-execution-key-00000000001}
+    # Demo bank: the simulator listens on the container's loopback, beside the service (F2).
+    command:
+      - sh
+      - -c
+      - node service/dist/bank-simulator/main.js & exec node service/dist/main.js
+
+  audit:
+    <<: *service
+    build: { context: ../btl-backend-audit, dockerfile: service/Dockerfile }
+    environment:
+      SERVICE_NAME: audit
+      BUS_URL: amqp://scw:${RABBITMQ_PASSWORD:-scw-dev}@rabbitmq:5672
+      STORAGE_DRIVER: postgres
+      DATABASE_URL: postgres://audit:audit-dev@postgres:5432/audit
+      PG_SCHEMA: audit
+      JWKS_URL: http://identity:3000/api/v1/.well-known/jwks.json
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://127.0.0.1:5173}
+      SIGNING_URL: http://signing:3000
+      # Service keys (docs/HE_THONG.md): one shared secret per caller → callee pair, sent as
+      # x-<caller>-key on the internal network only; the gateway drops them from outside requests.
+      AUDIT_SIGNING_KEY: ${AUDIT_SIGNING_KEY:-dev-audit-to-signing-key-0000000000000001}
+
+  decision:
+    <<: *service
+    build: { context: ../btl-backend-decision, dockerfile: Dockerfile }
+    environment:
+      SERVICE_NAME: decision
+      BUS_URL: amqp://scw:${RABBITMQ_PASSWORD:-scw-dev}@rabbitmq:5672
+      DATABASE_URL: postgres://decision:decision-dev@postgres:5432/decision
+      PG_SCHEMA: decision
+      JWKS_URL: http://identity:3000/api/v1/.well-known/jwks.json
+      # Service keys (docs/HE_THONG.md): one shared secret per caller → callee pair, sent as
+      # x-<caller>-key on the internal network only; the gateway drops them from outside requests.
+      EXECUTION_DECISION_KEY: ${EXECUTION_DECISION_KEY:-dev-execution-to-decision-key-0000000001}
+
+  gateway:
+    build: { context: ., dockerfile: gateway/Dockerfile }
+    restart: unless-stopped
+    networks: [backend]
+    depends_on:
+      identity: { condition: service_healthy }
+      contract: { condition: service_healthy }
+      signing: { condition: service_healthy }
+      execution: { condition: service_healthy }
+      decision: { condition: service_healthy }
+      payment: { condition: service_healthy }
+      audit: { condition: service_healthy }
+    environment:
+      IDENTITY_URL: http://identity:3000
+      CONTRACT_URL: http://contract:3000
+      SIGNING_URL: http://signing:3000
+      EXECUTION_URL: http://execution:3000
+      DECISION_URL: http://decision:3000
+      PAYMENT_URL: http://payment:3000
+      AUDIT_URL: http://audit:3000
+      JWKS_URL: http://identity:3000/api/v1/.well-known/jwks.json
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://127.0.0.1:5173,http://localhost:5173}
+      GATEWAY_RATE_LIMIT: ${GATEWAY_RATE_LIMIT:-600}
+      # Creating the signing PDF and opening a session take 13–14 s on a cold demo stack.
+      GATEWAY_TIMEOUT_MS: ${GATEWAY_TIMEOUT_MS:-30000}
+    ports: ["127.0.0.1:${GATEWAY_PUBLISH_PORT:-3000}:3000"]
+
+networks:
+  backend:
+volumes:
+  postgres-data:
+  rabbitmq-data:
+  identity-data:
+  signing-data:

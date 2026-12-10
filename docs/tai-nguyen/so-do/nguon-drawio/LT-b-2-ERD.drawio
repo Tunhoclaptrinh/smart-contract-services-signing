@@ -1,0 +1,201 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net"><diagram id="LT-b-2-ERD" name="ERD lô-gic: vòng đời hợp đồng qua các service">
+    <mxGraphModel page="1" background="#ffffff" grid="1" gridSize="10" pageScale="1" pageWidth="1920" pageHeight="1034">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="v1" value="&lt;b&gt;ERD lô-gic: vòng đời hợp đồng qua các service&lt;/b&gt;" style="fontFamily=Arial;html=1;text;align=left;verticalAlign=middle;fontSize=22;fontColor=#172b42;" vertex="1" parent="1">
+          <mxGeometry x="30" y="14" width="1820" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="users" value="&lt;b&gt;users&lt;/b&gt;" style="fontFamily=Arial;html=1;swimlane;startSize=30;fillColor=#dbeafe;swimlaneFillColor=#ffffff;strokeColor=#334155;fontColor=#172b42;fontSize=14;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="40" y="90" width="220" height="78" as="geometry" />
+        </mxCell>
+        <mxCell id="v3" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;id&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;string&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="users">
+          <mxGeometry x="2" y="32" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="v4" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;role&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;string&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="users">
+          <mxGeometry x="2" y="54" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="notifications" value="&lt;b&gt;notifications&lt;/b&gt;" style="fontFamily=Arial;html=1;swimlane;startSize=30;fillColor=#dbeafe;swimlaneFillColor=#ffffff;strokeColor=#334155;fontColor=#172b42;fontSize=14;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="40" y="300" width="220" height="78" as="geometry" />
+        </mxCell>
+        <mxCell id="v6" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;id&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;string&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="notifications">
+          <mxGeometry x="2" y="32" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="v7" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;recipientId&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;string&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="notifications">
+          <mxGeometry x="2" y="54" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="organizations" value="&lt;b&gt;organizations&lt;/b&gt;" style="fontFamily=Arial;html=1;swimlane;startSize=30;fillColor=#dbeafe;swimlaneFillColor=#ffffff;strokeColor=#334155;fontColor=#172b42;fontSize=14;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="420" y="90" width="220" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="v9" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;id&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;string&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="organizations">
+          <mxGeometry x="2" y="32" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="contract_drafts" value="&lt;b&gt;contract-drafts&lt;/b&gt;" style="fontFamily=Arial;html=1;swimlane;startSize=30;fillColor=#dbeafe;swimlaneFillColor=#ffffff;strokeColor=#334155;fontColor=#172b42;fontSize=14;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="800" y="90" width="220" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="v11" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;code&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;string&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="contract_drafts">
+          <mxGeometry x="2" y="32" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="v12" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;state&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;string&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="contract_drafts">
+          <mxGeometry x="2" y="54" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="v13" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;supplierId&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;string&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="contract_drafts">
+          <mxGeometry x="2" y="76" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="documents" value="&lt;b&gt;documents&lt;/b&gt;" style="fontFamily=Arial;html=1;swimlane;startSize=30;fillColor=#dbeafe;swimlaneFillColor=#ffffff;strokeColor=#334155;fontColor=#172b42;fontSize=14;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="1180" y="90" width="220" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="v15" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;id&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;string&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="documents">
+          <mxGeometry x="2" y="32" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="v16" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;sha256&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;string&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="documents">
+          <mxGeometry x="2" y="54" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="v17" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;sealed&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;boolean&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="documents">
+          <mxGeometry x="2" y="76" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="signing" value="&lt;b&gt;signing&lt;/b&gt;" style="fontFamily=Arial;html=1;swimlane;startSize=30;fillColor=#dbeafe;swimlaneFillColor=#ffffff;strokeColor=#334155;fontColor=#172b42;fontSize=14;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="1560" y="90" width="220" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="v19" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;id&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;string&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="signing">
+          <mxGeometry x="2" y="32" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="v20" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;documentId&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;string&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="signing">
+          <mxGeometry x="2" y="54" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="v21" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;status&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;string&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="signing">
+          <mxGeometry x="2" y="76" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="contracts" value="&lt;b&gt;contracts&lt;/b&gt;" style="fontFamily=Arial;html=1;swimlane;startSize=30;fillColor=#dbeafe;swimlaneFillColor=#ffffff;strokeColor=#334155;fontColor=#172b42;fontSize=14;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="800" y="330" width="220" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="v23" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;id&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;string&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="contracts">
+          <mxGeometry x="2" y="32" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="v24" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;lifecycle&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;string&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="contracts">
+          <mxGeometry x="2" y="54" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="v25" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;valueVnd&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;string&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="contracts">
+          <mxGeometry x="2" y="76" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="milestones" value="&lt;b&gt;milestones&lt;/b&gt;" style="fontFamily=Arial;html=1;swimlane;startSize=30;fillColor=#dbeafe;swimlaneFillColor=#ffffff;strokeColor=#334155;fontColor=#172b42;fontSize=14;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="800" y="560" width="220" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="v27" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;id&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;string&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="milestones">
+          <mxGeometry x="2" y="32" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="v28" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;status&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;string&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="milestones">
+          <mxGeometry x="2" y="54" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="v29" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;version&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;int&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="milestones">
+          <mxGeometry x="2" y="76" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="events" value="&lt;b&gt;events&lt;/b&gt;" style="fontFamily=Arial;html=1;swimlane;startSize=30;fillColor=#dbeafe;swimlaneFillColor=#ffffff;strokeColor=#334155;fontColor=#172b42;fontSize=14;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="420" y="560" width="220" height="78" as="geometry" />
+        </mxCell>
+        <mxCell id="v31" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;id&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;string&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="events">
+          <mxGeometry x="2" y="32" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="v32" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;kind&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;string&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="events">
+          <mxGeometry x="2" y="54" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="evaluations" value="&lt;b&gt;evaluations&lt;/b&gt;" style="fontFamily=Arial;html=1;swimlane;startSize=30;fillColor=#dbeafe;swimlaneFillColor=#ffffff;strokeColor=#334155;fontColor=#172b42;fontSize=14;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="1180" y="560" width="220" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="v34" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;id&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;string&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="evaluations">
+          <mxGeometry x="2" y="32" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="v35" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;factsSha256&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;string&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="evaluations">
+          <mxGeometry x="2" y="54" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="v36" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;decision&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;string&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="evaluations">
+          <mxGeometry x="2" y="76" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="payments" value="&lt;b&gt;payments&lt;/b&gt;" style="fontFamily=Arial;html=1;swimlane;startSize=30;fillColor=#dbeafe;swimlaneFillColor=#ffffff;strokeColor=#334155;fontColor=#172b42;fontSize=14;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="800" y="800" width="220" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="v38" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;b&gt;PK&lt;/b&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;id&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;string&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="payments">
+          <mxGeometry x="2" y="32" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="v39" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;amountVnd&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;string&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="payments">
+          <mxGeometry x="2" y="54" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="v40" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;status&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;string&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="payments">
+          <mxGeometry x="2" y="76" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="bank_transfer_intents" value="&lt;b&gt;bank-transfer-intents&lt;/b&gt;" style="fontFamily=Arial;html=1;swimlane;startSize=30;fillColor=#dbeafe;swimlaneFillColor=#ffffff;strokeColor=#334155;fontColor=#172b42;fontSize=14;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="1180" y="800" width="220" height="78" as="geometry" />
+        </mxCell>
+        <mxCell id="v42" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;b&gt;FK&lt;/b&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;orderId&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;string&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="bank_transfer_intents">
+          <mxGeometry x="2" y="32" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="v43" value="&lt;table width=&quot;100%&quot; style=&quot;font-size:12px&quot;&gt;&lt;tr&gt;&lt;td width=&quot;26&quot;&gt;&lt;/td&gt;&lt;td align=&quot;left&quot;&gt;status&lt;/td&gt;&lt;td align=&quot;right&quot; style=&quot;color:#64748b&quot;&gt;string&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="fontFamily=Arial;html=1;text;overflow=fill;fontColor=#172b42;" vertex="1" parent="bank_transfer_intents">
+          <mxGeometry x="2" y="54" width="216" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="e44" value="thuộc" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;startArrow=ERmandOne;startFill=0;startSize=12;endArrow=ERzeroToMany;endFill=0;endSize=12;fontSize=12;exitX=0;exitY=0.4838709677419355;entryX=1;entryY=0.3;" edge="1" parent="1" source="organizations" target="users">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e45" value="recipientId" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;startArrow=ERmandOne;startFill=0;startSize=12;endArrow=ERzeroToMany;endFill=0;endSize=12;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="users" target="notifications">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e46" value="bên mua" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;startArrow=ERmandOne;startFill=0;startSize=12;endArrow=ERzeroToMany;endFill=0;endSize=12;fontSize=12;exitX=1;exitY=0.4838709677419355;entryX=0;entryY=0.3;" edge="1" parent="1" source="organizations" target="contract_drafts">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e47" value="contractId" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;startArrow=ERmandOne;startFill=0;startSize=12;endArrow=ERzeroToMany;endFill=0;endSize=12;fontSize=12;exitX=1;exitY=0.3;entryX=0;entryY=0.3;" edge="1" parent="1" source="contract_drafts" target="documents">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e48" value="contractId" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;startArrow=ERmandOne;startFill=0;startSize=12;endArrow=ERzeroToMany;endFill=0;endSize=12;fontSize=12;exitX=0.7;exitY=0;entryX=0.3;entryY=0;" edge="1" parent="1" source="contract_drafts" target="signing">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <Array as="points">
+              <mxPoint x="954" y="62" />
+              <mxPoint x="1626" y="62" />
+            </Array>
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e49" value="kích hoạt" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;startArrow=ERmandOne;startFill=0;startSize=12;endArrow=ERzeroToOne;endFill=0;endSize=12;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="contract_drafts" target="contracts">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e50" value="contractId" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;startArrow=ERmandOne;startFill=0;startSize=12;endArrow=ERoneToMany;endFill=0;endSize=12;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="contracts" target="milestones">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e51" value="milestoneId" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;startArrow=ERmandOne;startFill=0;startSize=12;endArrow=ERzeroToMany;endFill=0;endSize=12;fontSize=12;exitX=0;exitY=0.5;entryX=1;entryY=0.6410256410256411;" edge="1" parent="1" source="milestones" target="events">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e52" value="milestoneId" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;startArrow=ERmandOne;startFill=0;startSize=12;endArrow=ERzeroToMany;endFill=0;endSize=12;fontSize=12;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="milestones" target="evaluations">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e53" value="milestoneId" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;startArrow=ERmandOne;startFill=0;startSize=12;endArrow=ERzeroToOne;endFill=0;endSize=12;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="milestones" target="payments">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e54" value="orderId" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;startArrow=ERmandOne;startFill=0;startSize=12;endArrow=ERzeroToOne;endFill=0;endSize=12;fontSize=12;exitX=1;exitY=0.4;entryX=0;entryY=0.5128205128205128;" edge="1" parent="1" source="payments" target="bank_transfer_intents">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="v55" value="Chân quạ: ‖ đúng một · ○&amp;lt; không hoặc nhiều · |&amp;lt; một hoặc nhiều · ○| không hoặc một. Quan hệ giữa hai service chỉ là mã định danh qua API hoặc sự kiện." style="fontFamily=Arial;html=1;text;align=left;fontSize=12;fontColor=#475569;" vertex="1" parent="1">
+          <mxGeometry x="30" y="926" width="1820" height="22" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -237,7 +237,8 @@ async function signStep(stepNo, auth) {
 
 // Track state across steps
 let ownerAuth;
-let controllerAuth;
+let legalAuth;
+let financeAuth;
 let supplierAuth;
 let auditorAuth;
 let template;
@@ -246,10 +247,11 @@ let signingDoc;
 let session;
 let auditBlockedBy = null;
 
-// 1. Login buyer, controller, supplier, auditor
-const s1 = await runStep(1, "Login buyer, controller, supplier, auditor", "identity", async () => {
+// 1. Login buyer, contract officer, finance approver, supplier, auditor
+const s1 = await runStep(1, "Login buyer, contract officer, finance approver, supplier, auditor", "identity", async () => {
   ownerAuth = await login("owner@novaan.vn");
-  controllerAuth = await login("controller@novaan.vn");
+  legalAuth = await login("legal@novaan.vn");
+  financeAuth = await login("finance@novaan.vn");
   supplierAuth = await login("supplier@phuminh.vn");
   auditorAuth = await login("auditor@scw.vn");
   return {
@@ -334,18 +336,28 @@ if (s1.ok) {
           ownerAuth.token,
           {
             version: contract.version,
+            // The owner approves and someone else does the buyer's work: the contract service
+            // refuses a milestone whose only approvers also execute it (SELF_APPROVAL).
             members: [
               {
                 userId: ownerAuth.user.id,
                 party: "BUYER",
                 role: "CONTRACT_OWNER",
+                duties: duties("APPROVER"),
+              },
+              // The buyer's documents are submitted by its contract officer, and its finance
+              // approver orders the payments: the contract service refuses a team without them.
+              {
+                userId: legalAuth.user.id,
+                party: "BUYER",
+                role: "LEGAL_REVIEWER",
                 duties: duties("EXECUTOR"),
               },
               {
-                userId: controllerAuth.user.id,
+                userId: financeAuth.user.id,
                 party: "BUYER",
-                role: "ADMIN_AUDITOR",
-                duties: duties("APPROVER"),
+                role: "FINANCE_APPROVER",
+                duties: [],
               },
               {
                 userId: supplierAuth.user.id,

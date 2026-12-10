@@ -9,6 +9,7 @@ import { blueprint, prepare } from "./prepare-cloud.mjs";
 import { provision } from "./provision-neon.mjs";
 import { validateKeys } from "./check-cloud-inputs.mjs";
 import { parseEnv } from "node:util";
+import { Script } from "node:vm";
 const { Client } = createRequire(
   new URL("../packages/nest-common/package.json", import.meta.url),
 )("pg");
@@ -36,6 +37,22 @@ test("free Blueprint keeps all seven service databases, HTTPS routing and durabl
     signing.envVars.find((v) => v.key === "SIGNING_LOCAL_MASTER_KEY").sync,
     false,
   );
+  assert.deepEqual(
+    signing.envVars.find((v) => v.key === "EXECUTION_URL").fromService,
+    {
+      type: "web",
+      name: "scw-test-execution",
+      envVarKey: "RENDER_EXTERNAL_URL",
+    },
+  );
+  const payment = config.services.find((s) => s.name.endsWith("-payment"));
+  assert.equal(
+    payment.envVars.find((v) => v.key === "BANK_SIMULATOR_STORAGE").value,
+    "postgres",
+  );
+  assert.ok(payment.dockerCommand.startsWith("node -e '"));
+  assert.ok(payment.dockerCommand.endsWith("'"));
+  new Script(payment.dockerCommand.slice("node -e '".length, -1));
   assert.throws(() => blueprint("bad/../name"));
 });
 

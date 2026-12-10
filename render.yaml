@@ -167,6 +167,11 @@ services:
           type: web
           name: scw-identity
           envVarKey: RENDER_EXTERNAL_URL
+      - key: EXECUTION_URL
+        fromService:
+          type: web
+          name: scw-execution
+          envVarKey: RENDER_EXTERNAL_URL
       - key: DOCUMENT_STORAGE_DRIVER
         value: postgres
       - key: SIGNING_LOCAL_MASTER_KEY
@@ -354,13 +359,20 @@ services:
           type: web
           name: scw-decision
           envVarKey: RENDER_EXTERNAL_URL
+      - key: BANK_PROVIDER
+        value: SIMULATOR
+      - key: BANK_SIMULATOR_STORAGE
+        value: postgres
       - key: BANK_SIMULATOR_DELAY_MS
         value: "2000"
       - key: BANK_SIMULATOR_FAILURE_RATE
         value: "0"
     dockerCommand: >-
-      node -e 'const b=require("./service/dist/bank-simulator/bank-simulator.js");const
-      s=b.createBankSimulator(b.bankSimulatorConfigFromEnv());s.server.listen(3999,"127.0.0.1",()=>require("./service/dist/main.js"));process.once("SIGTERM",()=>s.server.close())'
+      node -e 'const
+      b=require("./service/dist/bank-simulator/bank-simulator.js"),r=require("./service/dist/bank-simulator/bank-simulator-repository.js");const
+      c=b.bankSimulatorConfigFromEnv(),s=b.createBankSimulator(c,r.createBankSimulatorRepositoryFromEnv());s.init().then(()=>s.server.listen(c.port,"127.0.0.1",()=>require("./service/dist/main.js"))).catch(()=>{console.error("Bank
+      simulator startup failed");process.exit(1)});for(const signal of
+      ["SIGTERM","SIGINT"])process.once(signal,()=>s.close().finally(()=>process.exit(0)))'
   - type: web
     name: scw-audit
     runtime: docker

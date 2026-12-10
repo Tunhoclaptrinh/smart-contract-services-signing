@@ -55,7 +55,7 @@ export function blueprint(prefix = "scw") {
     audit: [ref("AUDIT_SIGNING_KEY", "signing")],
   };
   const dependencies = {
-    signing: ["contract", "identity"],
+    signing: ["contract", "identity", "execution"],
     execution: ["decision", "signing"],
     payment: ["execution", "decision"],
     audit: ["signing"],
@@ -108,6 +108,8 @@ export function blueprint(prefix = "scw") {
       ...(name === "audit" ? [input("AUDIT_RABBITMQ_MANAGEMENT_URL")] : []),
       ...(name === "payment"
         ? [
+            value("BANK_PROVIDER", "SIMULATOR"),
+            value("BANK_SIMULATOR_STORAGE", "postgres"),
             value("BANK_SIMULATOR_DELAY_MS", 2000),
             value("BANK_SIMULATOR_FAILURE_RATE", 0),
           ]
@@ -115,7 +117,7 @@ export function blueprint(prefix = "scw") {
     ],
     ...(name === "payment"
       ? {
-          dockerCommand: `node -e 'const b=require("./service/dist/bank-simulator/bank-simulator.js");const s=b.createBankSimulator(b.bankSimulatorConfigFromEnv());s.server.listen(3999,"127.0.0.1",()=>require("./service/dist/main.js"));process.once("SIGTERM",()=>s.server.close())'`,
+          dockerCommand: `node -e 'const b=require("./service/dist/bank-simulator/bank-simulator.js"),r=require("./service/dist/bank-simulator/bank-simulator-repository.js");const c=b.bankSimulatorConfigFromEnv(),s=b.createBankSimulator(c,r.createBankSimulatorRepositoryFromEnv());s.init().then(()=>s.server.listen(c.port,"127.0.0.1",()=>require("./service/dist/main.js"))).catch(()=>{console.error("Bank simulator startup failed");process.exit(1)});for(const signal of ["SIGTERM","SIGINT"])process.once(signal,()=>s.close().finally(()=>process.exit(0)))'`,
         }
       : {}),
   }));

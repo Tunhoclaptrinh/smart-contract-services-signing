@@ -1,0 +1,81 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net"><diagram id="MS-1-6-phu-luc-thanh-ly" name="UML máy trạng thái: phụ lục và thanh lý">
+    <mxGraphModel page="1" background="#ffffff" grid="1" gridSize="10" pageScale="1" pageWidth="1100" pageHeight="583">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="v1" value="&lt;b&gt;UML máy trạng thái: phụ lục và thanh lý&lt;/b&gt;" style="fontFamily=Arial;html=1;text;align=left;verticalAlign=middle;fontSize=22;fontColor=#172b42;" vertex="1" parent="1">
+          <mxGeometry x="30" y="14" width="1000" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="start" value="" style="fontFamily=Arial;html=1;ellipse;fillColor=#334155;strokeColor=#334155;" vertex="1" parent="1">
+          <mxGeometry x="62" y="253" width="26" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="PROPOSED" value="&lt;b&gt;PROPOSED&lt;/b&gt;" style="fontFamily=Arial;html=1;rounded=1;arcSize=30;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#334155;fontColor=#172b42;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="190" y="240" width="230" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="ACCEPTED" value="&lt;b&gt;ACCEPTED&lt;/b&gt;" style="fontFamily=Arial;html=1;rounded=1;arcSize=30;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#334155;fontColor=#172b42;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="640" y="110" width="230" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="REJECTED" value="&lt;b&gt;REJECTED&lt;/b&gt;" style="fontFamily=Arial;html=1;rounded=1;arcSize=30;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#334155;fontColor=#172b42;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="640" y="240" width="230" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="WITHDRAWN" value="&lt;b&gt;WITHDRAWN&lt;/b&gt;" style="fontFamily=Arial;html=1;rounded=1;arcSize=30;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#334155;fontColor=#172b42;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="640" y="370" width="230" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="final" value="" style="fontFamily=Arial;html=1;ellipse;shape=endState;fillColor=#334155;strokeColor=#334155;" vertex="1" parent="1">
+          <mxGeometry x="950" y="122" width="30" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="final2" value="" style="fontFamily=Arial;html=1;ellipse;shape=endState;fillColor=#334155;strokeColor=#334155;" vertex="1" parent="1">
+          <mxGeometry x="950" y="252" width="30" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="final3" value="" style="fontFamily=Arial;html=1;ellipse;shape=endState;fillColor=#334155;strokeColor=#334155;" vertex="1" parent="1">
+          <mxGeometry x="950" y="382" width="30" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" value="bên mua lập" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="start" target="PROPOSED">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="-16" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e11" value="nhà cung cấp chấp nhận" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=0.5;exitY=0;entryX=0;entryY=0.5;" edge="1" parent="1" source="PROPOSED" target="ACCEPTED">
+          <mxGeometry relative="1" x="0.2" as="geometry">
+            <Array as="points">
+              <mxPoint x="305" y="137" />
+            </Array>
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e12" value="nhà cung cấp từ chối [có lý do]" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="PROPOSED" target="REJECTED">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e13" value="bên mua rút" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=0.5;exitY=1;entryX=0;entryY=0.5;" edge="1" parent="1" source="PROPOSED" target="WITHDRAWN">
+          <mxGeometry relative="1" x="0.2" as="geometry">
+            <Array as="points">
+              <mxPoint x="305" y="397" />
+            </Array>
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e14" value="" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="ACCEPTED" target="final">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e15" value="" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="REJECTED" target="final2">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e16" value="" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="WITHDRAWN" target="final3">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="v17" value="Chấp nhận phụ lục: cập nhật lịch hiệu lực, giữ bản đã ký.&lt;br&gt;Chấp nhận thanh lý: kiểm lại số chốt, hợp đồng sang CLOSED." style="fontFamily=Arial;html=1;shape=note;size=14;whiteSpace=wrap;align=left;spacing=8;fillColor=#fff7cc;strokeColor=#a16207;fontSize=12;fontColor=#172b42;" vertex="1" parent="1">
+          <mxGeometry x="190" y="440" width="420" height="56" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

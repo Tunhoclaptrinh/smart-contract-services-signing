@@ -1,0 +1,290 @@
+{
+  "info": {
+    "name": "SCW contract workflow through the gateway",
+    "description": "Contract draft -> members -> SUBMIT_REVIEW -> CONFIRM (buyer + supplier) -> AGREED per contract/service/openapi.yaml. All tokens are obtained via login requests (run after contract#10 merges to main).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 Login as buyer owner",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"owner@novaan.vn\",\n  \"password\": \"{{seedPassword}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set(\"ownerToken\", pm.response.json().data.accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Login as supplier",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"supplier@phuminh.vn\",\n  \"password\": \"{{seedPassword}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set(\"supplierToken\", pm.response.json().data.accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 List contract templates",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{ownerToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/templates"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+              "const list = pm.response.json().data.contractTemplates;",
+              "const tpl = list.find((t) => t.id === \"BUYER_FIRST\") || list[0];",
+              "pm.collectionVariables.set(\"templateId\", tpl.id);",
+              "pm.collectionVariables.set(\"templateVersion\", tpl.version);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Create contract draft",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{ownerToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/contracts",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"templateId\": \"{{templateId}}\",\n  \"templateVersion\": {{templateVersion}},\n  \"title\": \"Postman Contract Review Flow\",\n  \"type\": \"GOODS_SUPPLY\",\n  \"supplierId\": \"S015\",\n  \"valueVnd\": \"1000000000\",\n  \"startDate\": \"2026-12-01\",\n  \"endDate\": \"2027-06-30\",\n  \"signers\": [\n    { \"party\": \"BUYER\", \"userId\": \"u-owner\" },\n    { \"party\": \"SUPPLIER\", \"userId\": \"u-supplier\" }\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+              "const c = pm.response.json().data;",
+              "pm.collectionVariables.set(\"contractId\", c.id);",
+              "pm.collectionVariables.set(\"contractVersion\", c.version);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Assign members and duties",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{ownerToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/contracts/{{contractId}}/members",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"version\": {{contractVersion}},\n  \"members\": [\n    {\n      \"userId\": \"u-owner\",\n      \"party\": \"BUYER\",\n      \"duties\": [\n        { \"sequence\": 1, \"duty\": \"APPROVER\" },\n        { \"sequence\": 2, \"duty\": \"APPROVER\" },\n        { \"sequence\": 3, \"duty\": \"APPROVER\" }\n      ]\n    },\n    {\n      \"userId\": \"u-supplier\",\n      \"party\": \"SUPPLIER\",\n      \"duties\": [\n        { \"sequence\": 1, \"duty\": \"EXECUTOR\" },\n        { \"sequence\": 2, \"duty\": \"EXECUTOR\" },\n        { \"sequence\": 3, \"duty\": \"EXECUTOR\" }\n      ]\n    }\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set(\"contractVersion\", pm.response.json().data.version);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Submit for review (SUBMIT_REVIEW)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{ownerToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/contracts/{{contractId}}/transitions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"SUBMIT_REVIEW\",\n  \"version\": {{contractVersion}}\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+              "const c = pm.response.json().data;",
+              "pm.test(\"state IN_REVIEW\", () => pm.expect(c.state).to.eql(\"IN_REVIEW\"));",
+              "pm.collectionVariables.set(\"contractVersion\", c.version);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Buyer confirms (CONFIRM)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{ownerToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/contracts/{{contractId}}/transitions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"CONFIRM\",\n  \"version\": {{contractVersion}}\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set(\"contractVersion\", pm.response.json().data.version);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 Supplier confirms (CONFIRM -> AGREED)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{supplierToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/contracts/{{contractId}}/transitions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"CONFIRM\",\n  \"version\": {{contractVersion}}\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"state AGREED\", () => pm.expect(pm.response.json().data.state).to.eql(\"AGREED\"));"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "ownerToken",
+      "value": ""
+    },
+    {
+      "key": "supplierToken",
+      "value": ""
+    },
+    {
+      "key": "templateId",
+      "value": ""
+    },
+    {
+      "key": "templateVersion",
+      "value": ""
+    },
+    {
+      "key": "contractId",
+      "value": ""
+    },
+    {
+      "key": "contractVersion",
+      "value": ""
+    }
+  ]
+}

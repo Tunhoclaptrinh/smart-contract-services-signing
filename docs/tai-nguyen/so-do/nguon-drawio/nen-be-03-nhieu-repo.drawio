@@ -1,0 +1,67 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net"><diagram id="nen-be-03-nhieu-repo" name="UML package: phần nền chảy sang các repo">
+    <mxGraphModel page="1" background="#ffffff" grid="1" gridSize="10" pageScale="1" pageWidth="1300" pageHeight="657">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="v1" value="&lt;b&gt;UML package: phần nền chảy sang các repo&lt;/b&gt;" style="fontFamily=Arial;html=1;text;align=left;verticalAlign=middle;fontSize=22;fontColor=#172b42;" vertex="1" parent="1">
+          <mxGeometry x="30" y="14" width="1200" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="core" value="nhánh core/…&lt;br&gt;(thành viên mở PR)" style="fontFamily=Arial;html=1;shape=folder;tabWidth=70;tabHeight=18;tabPosition=left;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#334155;spacingTop=14;fontColor=#172b42;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="60" y="90" width="250" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="base" value="&lt;b&gt;repo cha · nhánh base&lt;/b&gt;&lt;br&gt;chassis, contracts, khuôn, scripts, CI" style="fontFamily=Arial;html=1;shape=folder;tabWidth=70;tabHeight=18;tabPosition=left;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#334155;spacingTop=14;fontColor=#172b42;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="420" y="90" width="300" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="feat" value="nhánh feat/…, fix/…&lt;br&gt;(PR + CI)" style="fontFamily=Arial;html=1;shape=folder;tabWidth=70;tabHeight=18;tabPosition=left;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#334155;spacingTop=14;fontColor=#172b42;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="880" y="90" width="250" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="main" value="&lt;b&gt;repo cha · nhánh main&lt;/b&gt;&lt;br&gt;+ gateway, compose, Postman" style="fontFamily=Arial;html=1;shape=folder;tabWidth=70;tabHeight=18;tabPosition=left;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#334155;spacingTop=14;fontColor=#172b42;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="860" y="300" width="300" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="id" value="repo identity" style="fontFamily=Arial;html=1;shape=folder;tabWidth=70;tabHeight=18;tabPosition=left;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#334155;spacingTop=14;fontColor=#172b42;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="60" y="480" width="250" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="sv" value="repo contract, signing,&lt;br&gt;execution, payment, audit" style="fontFamily=Arial;html=1;shape=folder;tabWidth=70;tabHeight=18;tabPosition=left;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#334155;spacingTop=14;fontColor=#172b42;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="420" y="480" width="300" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="dec" value="repo decision (Python)&lt;br&gt;không dùng chassis" style="fontFamily=Arial;html=1;shape=folder;tabWidth=70;tabHeight=18;tabPosition=left;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#334155;spacingTop=14;fontColor=#172b42;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="860" y="480" width="300" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" value="merge" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=1;exitY=0.5;entryX=0;entryY=0.4090909090909091;" edge="1" parent="1" source="core" target="base">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e10" value="sync: merge" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=0.9;exitY=1;entryX=0.3;entryY=0;" edge="1" parent="1" source="base" target="main">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <Array as="points">
+              <mxPoint x="690" y="250" />
+              <mxPoint x="950" y="250" />
+            </Array>
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e11" value="merge" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=0.9;exitY=1;entryX=0.8166666666666667;entryY=0;" edge="1" parent="1" source="feat" target="main">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e12" value="git merge upstream/base" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=0.2;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="base" target="id">
+          <mxGeometry relative="1" x="0.4" as="geometry">
+            <Array as="points">
+              <mxPoint x="480" y="340" />
+              <mxPoint x="185" y="340" />
+            </Array>
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e13" value="git merge upstream/base" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="base" target="sv">
+          <mxGeometry relative="1" x="0.4" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

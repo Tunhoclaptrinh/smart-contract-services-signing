@@ -32,9 +32,9 @@ suite nhận để kiểm tra provisioning trên PostgreSQL riêng của CI.
 
 Hướng dẫn thao tác thật và nguồn giới hạn nền tảng ở [RENDER_NEON_VERCEL.md](RENDER_NEON_VERCEL.md).
 
-Kiểm tra phạm vi nhánh gateway đang phụ thuộc việc đồng bộ nền: seed của main/PR #49 chưa có
-trong lịch sử base ban đầu. Nhánh nền cloud mang đúng nội dung seed hiện có về base; sau khi
-merge/sync cần cập nhật nhánh gateway và chạy lại check:base. Không bỏ qua hoặc tắt cổng kiểm tra.
+Lỗi lệch lịch sử seed từng chặn nhánh gateway đã được đồng bộ qua backend #51/#53; gateway
+#52 đã merge và CI main đạt. Kết quả tích hợp mới, các nhánh sync còn cục bộ và giới hạn RBAC
+được ghi tại [báo cáo rà soát 09/12](RA_SOAT_TRUOC_DEPLOY_20261209.md).
 
 Bổ sung cho bàn giao: 4 ca helper đạt, gồm cold-start HTML, readiness đủ bảy upstream, cấu hình
 thiếu không được báo thành công và worksheet private escape script tags. Dashboard cloud cần

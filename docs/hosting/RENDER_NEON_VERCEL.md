@@ -162,9 +162,12 @@ Sau khi có URL Vercel thật, cập nhật `WEB_ORIGIN` ở Identity nếu khá
   để không bật đăng nhập một click trên Internet. Có thể tự đăng ký tổ chức nếu đã bật signup.
 - Kiểm tra đổi tuyến/reload SPA, đăng nhập/refresh, tải PDF, soạn/ký, thực hiện mốc và thông báo.
 - Kiểm restart Signing rồi tải lại đúng tài liệu/kiểm chữ ký cũ. Bytes ở Neon; cache đĩa có thể mất.
-- Ngân hàng là **simulator** chạy cùng container Payment, không chuyển tiền thật. Trạng thái
-  simulator trong RAM mất khi restart; lệnh chi/reservation của Payment vẫn ở Neon. Đây là giới
-  hạn của demo ngoại vi, không phải tích hợp ngân hàng production. Không gắn tài khoản tiền thật.
+- Ngân hàng là **simulator** chạy cùng container Payment, không chuyển tiền thật. Khởi động
+  simulator bằng repository PostgreSQL và chờ init trước khi mở API; giao dịch ngân hàng mô
+  phỏng, lệnh chi và reservation đều ở database Payment trên Neon, giữ qua restart. Đây vẫn
+  là demo ngoại vi, không phải tích hợp ngân hàng production. Không gắn tài khoản tiền thật.
+- Signing nhận `EXECUTION_URL` từ URL công khai của Execution để kiểm quyền trước khi ghi/đọc
+  chứng từ; health xanh của Signing không thay thế việc kiểm luồng tải chứng từ.
 - Ký local là provider mô phỏng Ed25519 có seed ổn định, không phải dịch vụ CA trả phí. Luồng
   chứng thư thực và OAuth/Gemini tùy chọn cần cấu hình nhà cung cấp riêng; không có key thì UI/API
   cần thể hiện tính năng chưa cấu hình, không điền giá trị giả.

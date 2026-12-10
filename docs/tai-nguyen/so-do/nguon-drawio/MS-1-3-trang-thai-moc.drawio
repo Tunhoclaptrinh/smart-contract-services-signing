@@ -1,0 +1,150 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net"><diagram id="MS-1-3-trang-thai-moc" name="UML máy trạng thái: mốc thanh toán (service execution)">
+    <mxGraphModel page="1" background="#ffffff" grid="1" gridSize="10" pageScale="1" pageWidth="1465" pageHeight="807">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="v1" value="&lt;b&gt;UML máy trạng thái: mốc thanh toán (service execution)&lt;/b&gt;" style="fontFamily=Arial;html=1;text;align=left;verticalAlign=middle;fontSize=22;fontColor=#172b42;" vertex="1" parent="1">
+          <mxGeometry x="30" y="14" width="1300" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="start" value="" style="fontFamily=Arial;html=1;ellipse;fillColor=#334155;strokeColor=#334155;" vertex="1" parent="1">
+          <mxGeometry x="62" y="153" width="26" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="PENDING_EVALUATION" value="&lt;b&gt;PENDING_EVALUATION&lt;/b&gt;" style="fontFamily=Arial;html=1;rounded=1;arcSize=30;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#334155;fontColor=#172b42;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="170" y="140" width="230" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="WAITING_EVIDENCE" value="&lt;b&gt;WAITING_EVIDENCE&lt;/b&gt;" style="fontFamily=Arial;html=1;rounded=1;arcSize=30;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#334155;fontColor=#172b42;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="600" y="140" width="230" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="WAITING_APPROVAL" value="&lt;b&gt;WAITING_APPROVAL&lt;/b&gt;" style="fontFamily=Arial;html=1;rounded=1;arcSize=30;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#334155;fontColor=#172b42;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="140" width="230" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="ON_HOLD" value="&lt;b&gt;ON_HOLD&lt;/b&gt;" style="fontFamily=Arial;html=1;rounded=1;arcSize=30;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#334155;fontColor=#172b42;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="600" y="290" width="230" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="REJECTED" value="&lt;b&gt;REJECTED&lt;/b&gt;" style="fontFamily=Arial;html=1;rounded=1;arcSize=30;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#334155;fontColor=#172b42;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="170" y="420" width="230" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="ELIGIBLE_FOR_PAYMENT" value="&lt;b&gt;ELIGIBLE_FOR_PAYMENT&lt;/b&gt;" style="fontFamily=Arial;html=1;rounded=1;arcSize=30;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#334155;fontColor=#172b42;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="170" y="540" width="230" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="PAYMENT_REQUESTED" value="&lt;b&gt;PAYMENT_REQUESTED&lt;/b&gt;" style="fontFamily=Arial;html=1;rounded=1;arcSize=30;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#334155;fontColor=#172b42;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="600" y="540" width="230" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="COMPLETED" value="&lt;b&gt;COMPLETED&lt;/b&gt;" style="fontFamily=Arial;html=1;rounded=1;arcSize=30;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#334155;fontColor=#172b42;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="540" width="230" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="final" value="" style="fontFamily=Arial;html=1;ellipse;shape=endState;fillColor=#334155;strokeColor=#334155;" vertex="1" parent="1">
+          <mxGeometry x="1100" y="690" width="30" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="final2" value="" style="fontFamily=Arial;html=1;ellipse;shape=endState;fillColor=#334155;strokeColor=#334155;" vertex="1" parent="1">
+          <mxGeometry x="270" y="494" width="30" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="e13" value="nhập gói ký" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="start" target="PENDING_EVALUATION">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="-22" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e14" value="còn thiếu chứng từ" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="PENDING_EVALUATION" target="WAITING_EVIDENCE">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e15" value="đủ chứng từ" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="WAITING_EVIDENCE" target="WAITING_APPROVAL">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e16" value="không cần duyệt" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=0.25;exitY=0;entryX=0.75;entryY=0;" edge="1" parent="1" source="WAITING_EVIDENCE" target="PENDING_EVALUATION">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <Array as="points">
+              <mxPoint x="657" y="105" />
+              <mxPoint x="342" y="105" />
+            </Array>
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e17" value="đủ vai duyệt" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=0.5;exitY=0;entryX=0.4;entryY=0;" edge="1" parent="1" source="WAITING_APPROVAL" target="PENDING_EVALUATION">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <Array as="points">
+              <mxPoint x="1115" y="75" />
+              <mxPoint x="262" y="75" />
+            </Array>
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e18" value="tranh chấp, sai thẩm quyền" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="WAITING_EVIDENCE" target="ON_HOLD">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e19" value="tranh chấp" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" edge="1" parent="1" source="WAITING_APPROVAL" target="ON_HOLD">
+          <mxGeometry relative="1" x="-0.4" as="geometry">
+            <Array as="points">
+              <mxPoint x="1115" y="317" />
+            </Array>
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e20" value="đóng tranh chấp, ngoại lệ" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=0;exitY=0.25;entryX=0.9;entryY=1;" edge="1" parent="1" source="ON_HOLD" target="PENDING_EVALUATION">
+          <mxGeometry relative="1" x="-0.2" as="geometry">
+            <Array as="points">
+              <mxPoint x="377" y="304" />
+            </Array>
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e21" value="HOLD [đủ dữ kiện]" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=0.65;exitY=1;entryX=0;entryY=0.75;" edge="1" parent="1" source="PENDING_EVALUATION" target="ON_HOLD">
+          <mxGeometry relative="1" x="0.3" as="geometry">
+            <Array as="points">
+              <mxPoint x="320" y="331" />
+            </Array>
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e22" value="REJECT" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=0.3;exitY=1;entryX=0.3;entryY=0;" edge="1" parent="1" source="PENDING_EVALUATION" target="REJECTED">
+          <mxGeometry relative="1" x="0.2" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e23" value="RELEASE hoặc PENALTY&lt;br&gt;[tiền &amp;gt; 0]" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=0;exitY=0.8;entryX=0;entryY=0.5;" edge="1" parent="1" source="PENDING_EVALUATION" target="ELIGIBLE_FOR_PAYMENT">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <Array as="points">
+              <mxPoint x="36" y="183" />
+              <mxPoint x="36" y="567" />
+            </Array>
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e24" value="" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=0.43;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="REJECTED" target="final2">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e25" value="reserve" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=1;exitY=0.25;entryX=0;entryY=0.25;" edge="1" parent="1" source="ELIGIBLE_FOR_PAYMENT" target="PAYMENT_REQUESTED">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e26" value="huỷ giữ chỗ" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=0;exitY=0.75;entryX=1;entryY=0.75;" edge="1" parent="1" source="PAYMENT_REQUESTED" target="ELIGIBLE_FOR_PAYMENT">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="14" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e27" value="payment.settled" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="PAYMENT_REQUESTED" target="COMPLETED">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e28" value="" style="fontFamily=Arial;html=1;edgeStyle=none;rounded=0;fontColor=#172b42;labelBackgroundColor=#ffffff;strokeColor=#334155;endArrow=open;endSize=10;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="COMPLETED" target="final">
+          <mxGeometry relative="1" x="0" as="geometry">
+            <mxPoint x="0" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="v29" value="PENALTY là một quyết định, không phải trạng thái. Luồng mới dùng ELIGIBLE_FOR_PAYMENT." style="fontFamily=Arial;html=1;shape=note;size=14;whiteSpace=wrap;align=left;spacing=8;fillColor=#fff7cc;strokeColor=#a16207;fontSize=12;fontColor=#172b42;" vertex="1" parent="1">
+          <mxGeometry x="170" y="660" width="320" height="60" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  </mxfile>
