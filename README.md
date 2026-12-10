@@ -65,7 +65,7 @@ Cách chạy toàn hệ từ `main`, seed và điều kiện môi trường ở 
 [QUY_TRINH_NHANH.md](docs/QUY_TRINH_NHANH.md) quy định PR và kiểm tra.
 
 Nguồn khởi tạo và đối chiếu tệp được ghi ở [NGUON_GOC.md](docs/NGUON_GOC.md),
-[PHAN_TICH.md](docs/PHAN_TICH.md), [DOI_CHIEU_CODECASH.md](docs/DOI_CHIEU_CODECASH.md).
+[PHAN_TICH.md](docs/PHAN_TICH.md).
 Lịch sử phát triển nằm trong commit/PR và [CHANGELOG.md](CHANGELOG.md).
 
 ## Triển khai miễn phí trên cloud

@@ -21,7 +21,6 @@ cần đối chiếu mã, `SERVICE.md`, OpenAPI và CI của phiên bản đang 
 
 | Bạn cần | Đọc thêm |
 | --- | --- |
-| Chuyển mã cũ | `TAN_DUNG_CODECASH.md` (mục service của bạn) → `DOI_CHIEU_CODECASH.md` → `CLAUDE.md` §5 |
 | Viết báo cáo, slide, bảo vệ | `BAO_CAO_VA_BAO_VE.md` → `LUAN_CU_KIEN_TRUC.md` → `PHAN_TICH_THIET_KE.md` |
 | Điều phối (nhóm trưởng) | `TRIEN_KHAI_NHOM.md` → `DINH_VI_SAN_PHAM.md` §7 → `KICH_BAN_VIBE_CODE.md` §4 |
 | Dùng AI (Claude Code, Cursor…) | `CLAUDE.md` của repo (bảng "Cần biết gì thì đọc đâu") |
@@ -34,10 +33,9 @@ cần đối chiếu mã, `SERVICE.md`, OpenAPI và CI của phiên bản đang 
 | `nhiem-vu/TV1.md` … `TV6.md` | Việc chi tiết của từng người | từng người (nhóm trưởng sửa khi đổi phân công) |
 | `DINH_VI_SAN_PHAM.md` | BTL làm sản phẩm gì, khác bài dự thi ở đâu, sửa gì cho sát thực tế, nhật ký quyết định | trưởng nhóm |
 | `HE_THONG.md` | Toàn cảnh: service, cổng, database, token, luồng chính, chạy cả hệ | TV1 |
+| `tai-nguyen/README.md` | Sơ đồ (png và drawio) và bảng video dùng chung | TV1 |
 | `PHAN_TICH_THIET_KE.md` | Phạm vi, vai trò, 27 quy tắc, API từng service, saga, thí nghiệm, ma trận yêu cầu hai môn | chủ từng service sửa mục của mình |
 | `LUAN_CU_KIEN_TRUC.md` | Vì sao kiến trúc, công nghệ, hàng đợi, CI; luồng L1–L8 đồng bộ hay bất đồng bộ | TV1, TV6 |
-| `TAN_DUNG_CODECASH.md` | Từng phần mã cũ: giữ, chỉnh, mới, bỏ; sửa chung C1–C12 | chủ từng service |
-| `DOI_CHIEU_CODECASH.md` | Tệp cũ nào sang service nào (backend); web: `btl-frontend/docs/DOI_CHIEU_CODECASH.md` | chủ từng service |
 | `BAO_CAO_VA_BAO_VE.md` | Tài liệu, ảnh, sơ đồ cũ dùng vào đâu; dàn ý hai báo cáo; slide; demo; câu hỏi vấn đáp | cả nhóm |
 | `KICH_BAN_VIBE_CODE.md` | Ai làm gì, lịch, "xong là thế nào", prompt mẫu, bẫy khi dùng AI | trưởng nhóm |
 | `TRIEN_KHAI_NHOM.md` | Ngày 0, ba ngày đầu từng người, checklist chuyển mô-đun, nhịp làm việc, cắt gì khi trễ | trưởng nhóm |

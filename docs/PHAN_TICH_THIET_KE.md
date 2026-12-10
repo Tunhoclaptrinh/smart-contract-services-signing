@@ -3,8 +3,7 @@
 Tài liệu chốt cho cả nhóm: làm gì (phạm vi, tính năng, quy tắc), từng service đưa ra API nào, các
 service nói chuyện với nhau ra sao, và mỗi yêu cầu của hai môn nằm ở đâu. Toàn cảnh kỹ thuật:
 `docs/HE_THONG.md`. Sản phẩm là gì, khác bài dự thi ở đâu, sửa gì cho sát thực tế (mã D, P, N, T dùng
-bên dưới): `docs/DINH_VI_SAN_PHAM.md`. Ai làm, ngày nào: `docs/KICH_BAN_VIBE_CODE.md`. Nghiệp vụ gốc, luôn thắng khi
-mâu thuẫn: `../codecash/docs/NGHIEP_VU.md`.
+bên dưới): `docs/DINH_VI_SAN_PHAM.md`. Ai làm, ngày nào: `docs/KICH_BAN_VIBE_CODE.md`. Tệp này là nguồn nghiệp vụ.
 
 Vì sao từng lựa chọn (đồng bộ hay hàng đợi, gateway, RS256, saga, CI…) và các luồng chính đi qua
 đâu: `docs/LUAN_CU_KIEN_TRUC.md`.
@@ -75,7 +74,7 @@ tài liệu khỏi ký, làm mỗi lần chấm mốc hoặc mỗi lượt ký p
 ## 4. Quy tắc nghiệp vụ (MS-R1)
 
 Mỗi quy tắc có mã, service thực thi và mã lỗi; test của service phải có một ca vi phạm. Nguồn:
-`../codecash/docs/NGHIEP_VU.md` (BR-01…BR-20) và luật engine.
+bảng BR-01…BR-20 ở trên và luật engine.
 
 | Mã | Quy tắc | Service | Vi phạm trả |
 | --- | --- | --- | --- |

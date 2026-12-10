@@ -191,7 +191,7 @@ Web và Execution đã dùng ba route dưới đây, nhưng Signing trước đ�
 
 `documents.evidence` giữ `{milestoneId, eventType, signerId}` cùng bản ghi upload và audit. `contractId` lấy từ Execution, `signerId` lấy từ actor; bỏ qua dữ kiện tự khai về người, bên, mục đích tài liệu. Luôn EVIDENCE, không thay quyền tải PRIMARY/APPENDIX. Không lưu JWT. `EXECUTION_URL` do compose cấp; không gọi database của Execution.
 
-Nguồn đối chiếu: CodeCash `evidence-documents.ts`/`evidence-store.ts` kiểm scope trước gắn chứng từ và kiểm lại băm khi đọc (BR-A10, BR-B03); BTL tách bước tải tệp và gắn sự kiện nên receipt ghim thêm mốc, loại và actor. Test HTTP `evidence-documents.test.mjs` kiểm thành công, giả mạo body, sai mốc/người/bên, đọc giữa hai bên và không mở quyền upload hợp đồng chính.
+Đối chiếu BR-A10, BR-B03: kiểm scope trước khi gắn chứng từ và kiểm lại băm khi đọc; BTL tách bước tải tệp và gắn sự kiện nên receipt ghim thêm mốc, loại và actor. Test HTTP `evidence-documents.test.mjs` kiểm thành công, giả mạo body, sai mốc/người/bên, đọc giữa hai bên và không mở quyền upload hợp đồng chính.
 
 ## Triển khai không có ổ đĩa bền vững
 

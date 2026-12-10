@@ -124,8 +124,7 @@ flowchart LR
 ```
 
 Trạng thái hợp đồng: `DRAFT → IN_REVIEW → AGREED → SIGNING → ACTIVE → … → thanh lý`; chuyển sai
-trả 409 `INVALID_TRANSITION`. Luật, số tiền, mã trạng thái: `../codecash/docs/NGHIEP_VU.md` (mục 14
-là từ điển trạng thái); câu chuyện đầu–cuối: `../codecash/docs/33_LUONG_NGHIEP_VU_DAU_CUOI.md`.
+trả 409 `INVALID_TRANSITION`. Luật, số tiền, mã trạng thái: `docs/PHAN_TICH_THIET_KE.md` (mục BR và từ điển trạng thái).
 
 ### 4.2. Sơ đồ sự kiện qua RabbitMQ
 
@@ -189,7 +188,7 @@ Sau khi stack chạy và khỏe qua gateway (`http://127.0.0.1:3000/api/v1`):
   ```
 - **Nạp bộ dữ liệu gốc `SCW_CONTRACT_PACKAGE_V1` (`scripts/seed-datapack.mjs`)**: đọc các tệp CSV (`contracts.csv`, `milestones.csv`, `parties.csv`), quy đổi tiền sang đồng nguyên và đẩy sang `execution` qua `POST /contract-imports` bằng tài khoản `sysadmin@scw.vn` (bỏ qua mục đã tồn tại `409`):
   ```bash
-  node scripts/seed-datapack.mjs ../codecash/BangD-Case4/DataPack-CASE4_SmartContractWorkflow/01_data [http://127.0.0.1:3000/api/v1]
+  node scripts/seed-datapack.mjs <thư-mục-dữ-liệu-mẫu>/01_data [http://127.0.0.1:3000/api/v1]
   ```
 - **Kiểm tích hợp đầu–cuối (`scripts/e2e.mjs`)**: chạy lần lượt luồng bên mua đăng nhập → tạo nháp từ template → sửa mốc và thành viên → gửi rà soát → hai bên xác nhận `AGREED` → `signing` tạo tài liệu/phiên ký → hai bên ký → `ACTIVE` → `execution` nhận gói → `audit` xác minh chuỗi băm, in `PASS`/`FAIL` kèm `requestId` và log container nếu lỗi:
   ```bash

@@ -10,13 +10,13 @@ Dựng **phần nền** dùng chung cho mọi service trước khi có nghiệp 
 
 ## Nguồn
 
-Lấy từ CodeCash `apps/api/src/common`, `auth.ts`, `main.ts`, `permissions.controller.ts`, `packages/contracts/{resources,permissions}.json` bản `c667ec4`, kèm bộ test CRUD và test PostgreSQL của CodeCash.
+Phần nền gồm `common/` (repository, chuỗi băm nhật ký, CRUD chung, bộ lọc lỗi, interceptor, guard), xác thực, ma trận quyền và `packages/contracts/{resources,permissions}.json`, kèm bộ test CRUD và test PostgreSQL.
 
-| Lấy | Không lấy ở phần nền |
+| Gồm | Không lấy ở phần nền |
 | --- | --- |
 | `common/`: repository (tệp, MongoDB, PostgreSQL), chuỗi băm nhật ký, CRUD chung, bộ lọc lỗi, interceptor, guard | Engine quyết định, hợp đồng, ký số, chứng từ, thanh toán, thông báo (`domain/`, `trust/`) |
 | Xác thực, đăng nhập demo, khôi phục demo, ma trận quyền | Danh bạ tài khoản dựng từ Data Pack: thay bằng `seed-directory.ts` cùng hình dạng |
-| `resources.json` (trừ `documents`, `contract-templates` cần mã nghiệp vụ), `permissions.json` nguyên bản | Phục vụ web tĩnh, CI và Docker của CodeCash (làm lại khi tách service) |
+| `resources.json` (trừ `documents`, `contract-templates` cần mã nghiệp vụ), `permissions.json` nguyên bản | Phục vụ web tĩnh, CI và Docker của hệ thống (làm lại khi tách service) |
 
 ## Thứ tự dựng
 
