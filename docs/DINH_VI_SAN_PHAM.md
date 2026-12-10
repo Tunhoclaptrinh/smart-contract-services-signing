@@ -1,8 +1,7 @@
 # Định vị sản phẩm: từ bài dự thi lên bài tập lớn
 
 Đọc trước tiên nếu bạn mới vào nhóm. Tệp này trả lời: **BTL làm sản phẩm gì, cho ai, khác bài dự thi
-CodeCash ở đâu, và sửa những gì cho sát thực tế.** Tận dụng mã và tài
-liệu cũ cụ thể ra sao: `TAN_DUNG_CODECASH.md`. Báo cáo và bảo vệ: `BAO_CAO_VA_BAO_VE.md`. Triển khai
+hệ thống ở đâu, và sửa những gì cho sát thực tế.** Báo cáo và bảo vệ: `BAO_CAO_VA_BAO_VE.md`. Triển khai
 từng ngày: `TRIEN_KHAI_NHOM.md`.
 
 **Luật cập nhật**: mỗi khi nhóm quyết định đổi một điểm ở §4 (thêm, bỏ, đổi mức ưu tiên), sửa bảng đó
@@ -14,14 +13,14 @@ và ghi một dòng vào §7 "Nhật ký quyết định".
 > mốc; hệ thống tự kiểm điều kiện chi của từng mốc theo luật đã thoả thuận, cho biết trả, giữ, phạt hay
 > từ chối và vì sao, chống chi trùng, và lưu vết không sửa được để kiểm toán.**
 
-Tên sản phẩm trong BTL: **Smart Contract Workflow** (gọi tắt SCW). "CodeCash" là tên bài dự thi; trên
+Tên sản phẩm trong BTL: **Smart Contract Workflow** (gọi tắt SCW). Trên
 giao diện, tài liệu và báo cáo BTL dùng tên SCW (thay chuỗi thương hiệu `brand.*` trong `locales`, logo
 `BrandMark`, tiêu đề tài liệu). Tài khoản demo của đơn vị vận hành dùng tên miền `@scw.vn` (`sysadmin@scw.vn`, `auditor@scw.vn`); tài khoản
 của các công ty mẫu (`@novaan.vn`, `@phuminh.vn`) giữ nguyên.
 
 ## 2. Bài dự thi và bài tập lớn khác nhau ở đâu
 
-| | Bài dự thi CodeCash (Festival, Case 4 của ban tổ chức) | Bài tập lớn SCW |
+| | Bài dự thi (Festival, Case 4 của ban tổ chức) | Bài tập lớn SCW |
 | --- | --- | --- |
 | Người chấm | Ban giám khảo cuộc thi | Hai giảng viên: Microservices (MS), Lập trình Web nâng cao (LTWNC) |
 | Câu hỏi được chấm | Engine có ra đúng quyết định trên **Data Pack** cho sẵn không (405 mốc), có giải thích được không | Sản phẩm có **kiến trúc đúng** (service, gateway, độ tin cậy, container) và **web đúng kỹ thuật** (TypeScript, state, hiệu năng, test, phân quyền) không; nhóm có hiểu và giải thích được không |
@@ -49,13 +48,13 @@ chứng engine đúng, đưa vào chương đánh giá của báo cáo (§5).
 
 ## 4. Sửa cho sát thực tế
 
-Mỗi dòng: hiện trạng ở CodeCash, sửa thành gì, vì sao, mức ưu tiên (M = Must, S = Should, C = Could),
+Mỗi dòng: hiện trạng ở bản gốc, sửa thành gì, vì sao, mức ưu tiên (M = Must, S = Should, C = Could),
 service và người chịu trách nhiệm. **Không sửa mục nào làm đổi kết quả nghiệp vụ (tiền, quyết định,
 trạng thái) mà chưa ghi vào §7 và được trưởng nhóm đồng ý** (luật ở `CLAUDE.md` §5).
 
 ### 4.1. Dữ liệu và nguồn vào
 
-| # | Hiện trạng CodeCash | Sửa thành | Vì sao | Mức | Ai |
+| # | Hiện trạng bản gốc | Sửa thành | Vì sao | Mức | Ai |
 | --- | --- | --- | --- | --- | --- |
 | D1 | Hợp đồng chủ yếu nạp từ Data Pack (`domain/datapack.ts`, `seed.ts`) | Luồng chính là **tạo trong ứng dụng** (soạn từ mẫu → rà soát → ký → thực hiện). Data Pack nạp vào **một tổ chức demo** để có sẵn dữ liệu xem | Người dùng thật không có Data Pack | M | TV2 (soạn), TV4 (nạp mẫu) |
 | D2 | Màn "Kết quả Data Pack" là một màn chính | Đổi thành "Kiểm chứng bộ luật" chỉ cho quản trị và kiểm toán: chạy bộ luật đang dùng trên dữ liệu mẫu, so với đáp án, xuất CSV | Giữ bằng chứng engine đúng, không đặt một màn của ban tổ chức vào giữa sản phẩm | S | TV5 |
@@ -126,5 +125,5 @@ là phần mỗi người nói sâu khi vấn đáp (cùng phần nghiệp vụ 
 | --- | --- | --- | --- |
 | 26/11 | Một sản phẩm cho hai môn, mỗi service một repo, phần nền kéo từ repo cha | Trưởng nhóm | `KIEN_TRUC_REPO.md` |
 | 26/11 | Token RS256 + JWKS, access 15 phút, refresh xoay vòng | Trưởng nhóm | identity, gateway, mọi service |
-| 27/11 | BTL tách khỏi khung bài dự thi: sản phẩm SCW, tận dụng tối đa mã cũ có sửa cho sát thực tế, Data Pack thành dữ liệu mẫu và bộ kiểm | Trưởng nhóm | tệp này, `TAN_DUNG_CODECASH.md` |
+| 27/11 | BTL tách khỏi khung bài dự thi: sản phẩm SCW, tận dụng tối đa mã sẵn có có sửa cho sát thực tế, Data Pack thành dữ liệu mẫu và bộ kiểm | Trưởng nhóm | tệp này |
 | (chờ) | D4: cách làm tròn tiền phạt | TV5 + trưởng nhóm | decision, bộ kiểm |

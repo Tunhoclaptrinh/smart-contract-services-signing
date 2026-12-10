@@ -54,7 +54,6 @@ mã viết sau; người dùng hợp đồng duyệt hợp đồng.
 
 ```bash
 mkdir -p ~/btl && cd ~/btl
-git clone https://github.com/Tunhoclaptrinh/Code-n-Cash.git codecash        # mã cũ, chỉ đọc
 git clone git@github.com:Tunhoclaptrinh/smart-contract-services.git btl-backend
 git clone git@github.com:Tunhoclaptrinh/smart-contract-services-identity.git btl-backend-identity
 git clone git@github.com:Tunhoclaptrinh/smart-contract-services-<tên>.git btl-backend-<tên>
@@ -65,7 +64,7 @@ cd ../btl-frontend && pnpm install && pnpm dev                              # ht
 ```
 
 Đăng nhập web bằng `sysadmin@scw.vn` / `Passw0rd!` (hoặc menu tài khoản demo). Được là xong bước 1.
-Tên thư mục phải đúng như trên: tài liệu và AI tìm mã cũ ở `../codecash`.
+Tên thư mục phải đúng như trên: tài liệu và AI tìm các repo cùng cấp theo tên.
 
 ### Bước 2. Viết hợp đồng API (28/11)
 
@@ -121,7 +120,7 @@ CI chạy lại tầng 1–2 trên mọi PR và tầng 5 trên `main` của repo
 | Commit | Conventional Commits, tiếng Anh: `feat(contract): add milestone split check`; mã sạch, không chú thích nhắc dự án cũ |
 | PR | một việc, nhỏ; gắn một người duyệt (§3, hoặc cặp đôi: TV2↔TV3, TV4↔TV5, TV6↔TV1); duyệt trong 4 giờ làm việc; CI xanh mới merge (merge commit) |
 | Họp | 9:00 mỗi ngày, 15 phút: hôm qua merge gì, hôm nay làm gì, vướng gì |
-| Vướng | nghiệp vụ: đọc `../codecash/docs/NGHIEP_VU.md` rồi hỏi người giữ quy tắc đó; phần nền (chassis, gateway, compose, CI): báo nhóm trưởng, xử lý trong ngày |
+| Vướng | nghiệp vụ: đọc `docs/PHAN_TICH_THIET_KE.md` rồi hỏi người giữ quy tắc đó; phần nền (chassis, gateway, compose, CI): báo nhóm trưởng, xử lý trong ngày |
 | AI | mở công cụ AI trong thư mục repo đang làm để nó đọc `CLAUDE.md`; bắt AI nêu luật nghiệp vụ và nguồn trước khi viết mã |
 
 ## 7. Nhóm trưởng
@@ -141,10 +140,8 @@ của mình. Phần nền chỉ nhóm trưởng sửa; bạn cần gì ở phầ
 | Cần | Đọc |
 | --- | --- |
 | Việc của riêng bạn, đủ chi tiết | `docs/nhiem-vu/TV<số>.md` |
-| Mã cũ của phần bạn ở đâu | thẻ nhiệm vụ, mục "Mã cũ để xem và chuyển"; bảng đầy đủ `DOI_CHIEU_CODECASH.md` |
 | Toàn cảnh hệ thống | `HE_THONG.md` |
 | Quy tắc nghiệp vụ, API, saga | `PHAN_TICH_THIET_KE.md` |
 | Vì sao thiết kế như vậy (để trả lời vấn đáp) | `LUAN_CU_KIEN_TRUC.md` |
-| Mã cũ nào giữ, sửa, bỏ | `TAN_DUNG_CODECASH.md`, `DOI_CHIEU_CODECASH.md` |
 | Viết báo cáo, slide, demo | `BAO_CAO_VA_BAO_VE.md` |
 | Mục lục toàn bộ | `README.md` |

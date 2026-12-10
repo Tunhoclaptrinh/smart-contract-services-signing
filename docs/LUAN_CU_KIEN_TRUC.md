@@ -38,7 +38,7 @@ chi chỉ tạo được từ một quyết định trả tiền, và **không t
 
 Tải: bộ dữ liệu mẫu (bài toán gốc) có 100 hợp đồng, 405 mốc, 1.134 sự kiện, 65 bên. Một doanh nghiệp vừa
 cỡ vài nghìn hợp đồng mỗi năm, vài chục thao tác ghi mỗi phút lúc cao điểm. **Đây không phải bài toán
-tải lớn.** Một ứng dụng nguyên khối (monolith) chia mô-đun chạy thừa sức, và CodeCash đã chạy đúng
+tải lớn.** Một ứng dụng nguyên khối (monolith) chia mô-đun chạy thừa sức, và hệ thống đã chạy đúng
 như vậy.
 
 Vì vậy, ta **không** biện minh microservices bằng hiệu năng. Mọi lý do dưới đây đi ra từ phân tích bài
@@ -73,7 +73,7 @@ từng ranh giới (sáu tiêu chí, số đo lịch sử mã, kịch bản thay
 Một ranh giới service chỉ đáng giá khi **hai bên của nó khác nhau thật** ở ít nhất vài điểm: ngôn ngữ
 nghiệp vụ, dữ liệu sở hữu, nhịp thay đổi, mức rủi ro và quyền truy cập, phụ thuộc ngoài, cách hỏng. Nếu
 hai phần giống nhau ở mọi điểm thì tách chỉ đổi lời gọi hàm thành lời gọi mạng, đắt hơn mà không được gì.
-Mục này kiểm từng ranh giới theo sáu tiêu chí đó, có số đo từ lịch sử mã CodeCash, rồi so với các
+Mục này kiểm từng ranh giới theo sáu tiêu chí đó, có số đo từ lịch sử mã bản gốc, rồi so với các
 phương án chia khác.
 
 ### 2.1. Tiêu chí và kết quả từng service
@@ -94,7 +94,7 @@ phương án chia khác.
 | signing | "văn bản" = **bản đóng băng có mã băm**; "lượt ký"; "xác minh" | văn bản, phiên ký, lượt, kết quả xác minh kèm bằng chứng (phản hồi kiểm thu hồi, dấu thời gian) | đổi một mình 52% | chữ ký sai người, văn bản bị đổi sau ký, chấp nhận chứng từ có chữ ký giả: rủi ro pháp lý; giữ thông tin truy cập nhà cung cấp ký | **nhiều**: nhà cung cấp ký số, dịch vụ kiểm thu hồi chứng thư, dấu thời gian, tra cứu hoá đơn | không ký, không xác minh được; chứng từ vẫn nhận ở trạng thái chờ xác minh; mọi phần khác chạy |
 | execution | "hợp đồng" = **cam kết đang chạy, bất biến**; "mốc", "chứng từ" | mốc, chứng từ, phê duyệt, tranh chấp: **một dòng sự kiện** | đổi một mình 42% | chứng từ của bên không có thẩm quyền | — | không nộp, không duyệt được; chi tiền đã gửi vẫn đối soát |
 | decision | "luật", "phiên bản", "quyết định", "vết" | phiên bản luật, kết quả, vết (chỉ ghi thêm) | đổi một mình 57%; ít dính nhất với mọi phần (Jaccard 0,19–0,23) | sai số tiền; phải tái lập được kết quả cũ theo đúng phiên bản luật | engine thay được sau hợp đồng API | chứng từ vẫn nhận, mốc `PENDING_EVALUATION` (S3); tải theo **đợt** (công bố luật → chấm lại hàng loạt), co giãn riêng |
-| payment | "lệnh chi", "đối soát", "khoá idempotency" | lệnh chi, nhật ký saga | ít đổi (CodeCash mới có phần khung) | **chi sai, chi trùng**: rủi ro tiền; giữ khoá API ngân hàng | ngân hàng | lệnh mới chờ; đã gửi thì `PENDING`, đối soát sau |
+| payment | "lệnh chi", "đối soát", "khoá idempotency" | lệnh chi, nhật ký saga | ít đổi (mới có phần khung) | **chi sai, chi trùng**: rủi ro tiền; giữ khoá API ngân hàng | ngân hàng | lệnh mới chờ; đã gửi thì `PENDING`, đối soát sau |
 | audit | "mục nhật ký", "đầu chuỗi", "neo" | bản sao nhật ký, chỉ ghi thêm | đổi kèm tính năng (27% một mình, §2.5) | người bị kiểm toán sửa được lịch sử | dịch vụ dấu thời gian (sau này) | thao tác vẫn chạy; nhật ký nằm trong outbox, về sau |
 
 Kết luận đọc từ bảng: mỗi service khác các service còn lại ở **ít nhất ba tiêu chí**. Hai trường hợp
@@ -134,8 +134,8 @@ ngoài nhất và mọi câu trả lời đều có hệ quả pháp lý.
 
 ### 2.2. Bằng chứng từ lịch sử mã
 
-Cách đo: lấy 263 commit của CodeCash (19/10–26/11/2026, mã một khối), gán mỗi tệp đổi vào vùng nghiệp
-vụ sẽ thành service theo `DOI_CHIEU_CODECASH.md`, rồi đếm. Hai vùng "dính" nhau khi hay được sửa trong
+Cách đo: lấy 263 commit của hệ thống (19/10–26/11/2026, mã một khối), gán mỗi tệp đổi vào vùng nghiệp
+vụ sẽ thành service theo bảng phân vùng ở trên, rồi đếm. Hai vùng "dính" nhau khi hay được sửa trong
 cùng một commit (đo bằng Jaccard: số commit sửa cả hai chia số commit sửa ít nhất một).
 
 | Số đo | Giá trị | Đọc thế nào |
@@ -198,7 +198,7 @@ Lợi ích thật của ranh giới tốt là **một thay đổi nghiệp vụ 
 
 ### 2.5. Ranh giới yếu và cách giảm
 
-**contract ↔ execution, contract ↔ signing** (contract chỉ đổi một mình 20%). Nguyên nhân ở CodeCash:
+**contract ↔ execution, contract ↔ signing** (contract chỉ đổi một mình 20%). Nguyên nhân ở bản gốc:
 bản nháp, văn bản và hợp đồng đang thực hiện dùng chung một tệp kiểu (`types.ts` 1.707 dòng) và chung
 bảng. Tách mà vẫn chung kiểu thì mỗi lần thêm trường là sửa ba service. Cách giảm:
 

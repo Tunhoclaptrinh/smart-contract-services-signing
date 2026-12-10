@@ -11,8 +11,8 @@ người giữ đúng nghiệp vụ. Hạn: bảo vệ khoảng 15/12.
    bên web. Web và service làm song song, không chờ nhau.
 3. **Không chờ identity**: service nào cũng tự ký token trong test bằng `signActorToken` của chassis
    (xem `scripts/smoke-service.mjs`), nên chạy, test độc lập từ ngày 1.
-4. **AI chép, người duyệt nghiệp vụ**: AI đọc `../codecash`, chép và chỉnh; người đọc lại theo
-   `NGHIEP_VU.md` và kiểm số liệu. CI (typecheck, lint, test, kiểm phần nền) là người duyệt đầu tiên.
+4. **AI viết, người duyệt nghiệp vụ**: AI đọc `CLAUDE.md` và `SERVICE.md`, viết và chỉnh; người đọc lại theo
+   `PHAN_TICH_THIET_KE.md` và kiểm số liệu. CI (typecheck, lint, test, kiểm phần nền) là người duyệt đầu tiên.
 5. **PR nhỏ, merge mỗi ngày**: một PR một việc (một endpoint, một màn), dưới khoảng 400 dòng tự
    viết (tệp chép nguyên không tính). Cuối ngày không để nhánh treo.
 
@@ -20,7 +20,6 @@ người giữ đúng nghiệp vụ. Hạn: bảo vệ khoảng 15/12.
 
 ```bash
 mkdir -p ~/btl && cd ~/btl
-git clone https://github.com/Tunhoclaptrinh/Code-n-Cash.git codecash          # mã cũ, chỉ đọc
 git clone git@github.com:Tunhoclaptrinh/smart-contract-web.git btl-frontend
 git clone git@github.com:Tunhoclaptrinh/smart-contract-services.git btl-backend
 git clone git@github.com:Tunhoclaptrinh/smart-contract-services-<tên>.git btl-backend-<tên>
@@ -28,7 +27,7 @@ cd btl-backend-<tên> && git remote add upstream git@github.com:Tunhoclaptrinh/s
 pnpm install && pnpm test        # phải xanh trước khi viết dòng đầu tiên
 ```
 
-Tên thư mục phải **đúng như trên**: `CLAUDE.md` của các repo chỉ tới `../codecash`. Mở công cụ AI ở
+Tên thư mục phải **đúng như trên**: `CLAUDE.md` của các repo chỉ tới các repo cùng cấp. Mở công cụ AI ở
 thư mục repo đang làm (không mở ở `~/btl`), để nó đọc đúng `CLAUDE.md`.
 
 Trưởng nhóm làm trước, sáng 27/11: tạo repo service cho từng người (`scripts/new-service.sh <tên>`,
@@ -53,14 +52,12 @@ phần sâu của mình.
 | TV5 | decision (engine sau hợp đồng API; hiện Python FastAPI), payment | `decisions` (`<DecisionTrace>`, bộ luật, chạy thử), `payments` | BR-B01, B02, B04, B06, B07, B10 | S4; F2 | Compound `<DecisionTrace>`, type guard `isPayableDecision`, tiền chuỗi thập phân |
 | TV6 | audit (gồm thông báo); outbox, consumer, DLQ (phần nền, cùng TV1) | `audit` (nhật ký, kiểm toàn vẹn), `dashboard`, thông báo | — | F4, k6 | Lighthouse trước/sau tách bundle, hạ tầng test web |
 
-Ai sở hữu tệp cũ nào: `docs/DOI_CHIEU_CODECASH.md` (backend), `btl-frontend/docs/DOI_CHIEU_CODECASH.md` (web).
-
 ### 3.1. Mỗi người nộp gì ("xong" là thế nào)
 
 | Hạng mục | Tối thiểu | Kiểm ở đâu |
 | --- | --- | --- |
 | `service/openapi.yaml` | ≥ 4 endpoint nghiệp vụ, mỗi endpoint có lỗi 4xx kèm `code`, khớp §6 thiết kế | PR, CI |
-| `service/SERVICE.md` | thông tin, sơ đồ mã, sơ đồ luồng, dữ liệu, endpoint, nguồn CodeCash, rà soát, cải tiến | `pnpm check:docs` |
+| `service/SERVICE.md` | thông tin, sơ đồ mã, sơ đồ luồng, dữ liệu, endpoint, nguồn dữ liệu, rà soát, cải tiến | `pnpm check:docs` |
 | Test service | mỗi endpoint một ca đúng + một ca lỗi; mỗi quy tắc mình phụ trách một ca vi phạm | `pnpm test` |
 | Màn web | route lazy, quyền trong `navConfig.ts`, chữ vi/en, ≥ 5 test mỗi màn (hàm thuần, tương tác, MSW đúng + lỗi) | `pnpm check` (độ phủ ≥ 50%) |
 | Postman | ≥ 5 request qua gateway (đúng + lỗi nghiệp vụ), có script kiểm, thêm vào `postman/` | job CI `stack` |
@@ -79,7 +76,7 @@ nối service mới vào hệ, gỡ vướng phần nền trong ngày, và làm 
 
 | Ngày | Tất cả | Mốc kiểm |
 | --- | --- | --- |
-| T6 27/11 | Chuẩn bị (mục 2); điền `SERVICE.md` (dữ liệu, endpoint, nguồn CodeCash); viết `openapi.yaml` | Mỗi repo service CI xanh |
+| T6 27/11 | Chuẩn bị (mục 2); điền `SERVICE.md` (dữ liệu, endpoint, nguồn dữ liệu); viết `openapi.yaml` | Mỗi repo service CI xanh |
 | T7 28/11 | Endpoint đầu tiên + test; màn đầu tiên trên MSW | Mỗi người 1 PR merge |
 | CN 29/11 | Endpoint còn lại của luồng chính | |
 | T2 30/11 | Mỗi service vào `compose.yaml` và `gateway/routes.json`; web gọi qua gateway | job CI `stack` xanh |
@@ -108,35 +105,32 @@ thông báo (audit).
 3. Đọc danh sách luật AI liệt kê **trước** khi cho nó viết mã; sai nguồn thì sửa ngay lúc này.
 4. Chạy dịch vụ, gọi thử qua Swagger (`/api/docs`) hoặc màn web.
 5. `pnpm typecheck && pnpm lint && pnpm test` (web: `pnpm check`) xanh.
-6. Commit, push, PR: mô tả "chuyển từ `codecash/<tệp>`, đã đổi …", có ảnh hoặc ví dụ request.
+6. Commit, push, PR: mô tả việc đã làm, có ảnh hoặc ví dụ request.
 
 ## 7. Prompt mẫu
 
 **Viết hợp đồng API cho service (ngày đầu)**
 
-> Đọc `CLAUDE.md`, `service/SERVICE.md`, `docs/DOI_CHIEU_CODECASH.md` mục <service>, và các tệp cũ
-> được liệt kê trong `../codecash/apps/api/src`. Viết `service/openapi.yaml` (OpenAPI 3.1) cho các
-> endpoint ở `SERVICE.md`: schema request/response lấy đúng tên trường cũ, mỗi endpoint có lỗi 4xx
+> Đọc `CLAUDE.md`, `service/SERVICE.md` và `docs/PHAN_TICH_THIET_KE.md` mục <service>. Viết
+> `service/openapi.yaml` (OpenAPI 3.1) cho các
+> endpoint ở `SERVICE.md`: schema request/response đúng tên trường đã thống nhất, mỗi endpoint có lỗi 4xx
 > nghiệp vụ kèm `code`. Cập nhật bảng Endpoint trong `SERVICE.md`. Chưa viết mã.
 
-**Chuyển một endpoint**
+**Viết một endpoint**
 
-> Theo quy trình mục 5 của `CLAUDE.md`, chuyển `<phương thức đường dẫn>` từ
-> `../codecash/apps/api/src/<tệp>` (hàm `<tên>`) vào service này. Trước khi viết mã: liệt kê các
-> luật nghiệp vụ hàm cũ làm, mỗi luật kèm mục `NGHIEP_VU.md`. Sau đó chép, chỉnh import sang
-> `@sc/nest-common`, chỉ dùng bảng của service này, viết test (một ca đúng, một ca lỗi), chạy kiểm
+> Theo quy trình mục 5 của `CLAUDE.md`, viết `<phương thức đường dẫn>` trong service này. Trước khi
+> viết mã: liệt kê các luật nghiệp vụ nó phải làm, mỗi luật kèm mã BR. Sau đó viết mã, import hạ tầng
+> từ `@sc/nest-common`, chỉ dùng bảng của service này, viết test (một ca đúng, một ca lỗi), chạy kiểm
 > tra đến xanh. Ghi rà soát và cải tiến vào `SERVICE.md`.
 
-**Rà soát nghiệp vụ một phần đã chuyển**
+**Rà soát nghiệp vụ một phần đã viết**
 
-> So `service/src/<tệp>` với `../codecash/apps/api/src/<tệp cũ>` và `../codecash/docs/NGHIEP_VU.md`
-> mục <số>. Liệt kê: luật bị mất, luật đổi kết quả, mã lỗi đổi, trường hợp biên chưa có test. Không
+> So `service/src/<tệp>` với `docs/PHAN_TICH_THIET_KE.md` mục <số>. Liệt kê: luật bị mất, luật đổi kết quả, mã lỗi đổi, trường hợp biên chưa có test. Không
 > sửa mã; ghi kết quả vào mục "Rà soát" của `SERVICE.md`.
 
 **Chuyển một màn web**
 
-> Đọc `CLAUDE.md` của `btl-frontend`. Chuyển màn `<tên>` từ `../codecash/apps/web/src/features/<x>/`
-> vào `src/features/<x>/`: route lazy trong `src/router.tsx`, mục menu trong
+> Đọc `CLAUDE.md` của `btl-frontend`. Làm màn `<tên>` trong `src/features/<x>/`: route lazy trong `src/router.tsx`, mục menu trong
 > `src/shared/layout/navConfig.ts`, chữ trong `src/locales/{vi,en}/<x>.json`, API theo
 > `openapi.yaml` của service trong `src/features/<x>/api.ts`, handler MSW cho test. Viết ≥ 5 test.
 
@@ -151,7 +145,7 @@ thông báo (audit).
 | --- | --- |
 | AI sửa chassis, cấu hình cho "chạy được" | CI chặn (`check-base-untouched`); yêu cầu thay đổi phần nền qua trưởng nhóm |
 | AI bịa luật nghiệp vụ | Bắt nó trích mục `NGHIEP_VU.md` trước khi viết mã (bước 3 mục 6) |
-| Dùng số thực cho tiền | Chuỗi thập phân như CodeCash; test với số lẻ |
+| Dùng số thực cho tiền | Chuỗi thập phân; test với số lẻ |
 | Đọc thẳng bảng của service khác | Gọi API qua gateway hoặc nhận sự kiện |
 | Tin vai trò, mã tổ chức client gửi | Lấy từ `req.user` |
 | PR khổng lồ, nhánh sống nhiều ngày | Một PR một việc, merge mỗi ngày |

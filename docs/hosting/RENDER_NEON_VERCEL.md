@@ -145,7 +145,7 @@ pnpm check:hosting
 
 Commit/push `vercel.json` chứa **chỉ URL public của gateway**. Import repo vào Vercel, chọn
 **Hobby**, framework Vite, production branch `main`, Node.js 24. Cấu hình install/build/output
-đã nằm trong `vercel.json`. Chọn đúng root repo web, không phải thư mục cha CodeCash.
+đã nằm trong `vercel.json`. Chọn đúng root repo web, không phải thư mục cha.
 
 `/api/*` rewrite đến gateway; các tuyến SPA về `index.html`. Cookie Secure/HttpOnly/SameSite
 được nhận trên origin web; API không cache. Không đặt `DATABASE_URL`, JWT private key hay khóa

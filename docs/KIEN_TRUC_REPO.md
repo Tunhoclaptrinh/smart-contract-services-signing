@@ -3,7 +3,7 @@
 ## Ở máy: các repo nằm cùng cấp
 
 ```
-CodeCash/
+<thư-mục-làm-việc>/
 ├── btl-backend/              repo cha     → github.com/Tunhoclaptrinh/smart-contract-services
 ├── btl-backend-identity/     repo service → smart-contract-services-identity
 ├── btl-backend-contract/     repo service → smart-contract-services-contract   (tạo khi bắt đầu)
@@ -55,7 +55,7 @@ Quy tắc giữ cho việc merge không xung đột:
 scripts/new-service.sh <tên>          # tạo ../btl-backend-<tên>, ví dụ: scripts/new-service.sh contract
 ```
 
-Script chép lịch sử nhánh `base` sang repo mới, đặt `upstream` trỏ về repo cha, đổi tên gói, tên service trong `main.ts` và `SERVICE.md`. Chủ service điền tiếp `service/SERVICE.md` (dữ liệu, endpoint, nguồn CodeCash; cổng theo `docs/DOI_CHIEU_CODECASH.md`). Sau đó tạo repo trên GitHub (`gh repo create Tunhoclaptrinh/smart-contract-services-<tên> --public`), `git remote add origin …`, push `main`, bật bảo vệ nhánh bằng `scripts/protect-branches.sh Tunhoclaptrinh/smart-contract-services-<tên>` (repo service chỉ có `main`, script bỏ qua `base`).
+Script chép lịch sử nhánh `base` sang repo mới, đặt `upstream` trỏ về repo cha, đổi tên gói, tên service trong `main.ts` và `SERVICE.md`. Chủ service điền tiếp `service/SERVICE.md` (dữ liệu, endpoint; cổng theo `docs/HE_THONG.md`). Sau đó tạo repo trên GitHub (`gh repo create Tunhoclaptrinh/smart-contract-services-<tên> --public`), `git remote add origin …`, push `main`, bật bảo vệ nhánh bằng `scripts/protect-branches.sh Tunhoclaptrinh/smart-contract-services-<tên>` (repo service chỉ có `main`, script bỏ qua `base`).
 
 ## Chạy cả hệ thống ở máy
 

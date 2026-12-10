@@ -40,35 +40,33 @@ Làm theo thứ tự; mỗi dòng có cách kiểm.
 | 0–5 | Sản phẩm trong một câu; BTL khác bài dự thi ở đâu | `DINH_VI_SAN_PHAM.md` §1–2 |
 | 5–12 | Toàn cảnh 8 thành phần, ai giữ cái nào | `HE_THONG.md` §1–2, `KICH_BAN_VIBE_CODE.md` §3 |
 | 12–20 | Đồng bộ hay hàng đợi, ba ranh giới dữ liệu | `LUAN_CU_KIEN_TRUC.md` §2–3 |
-| 20–27 | Tận dụng: 4 mức hành động, mã sạch, 12 sửa chung C1–C12 | `TAN_DUNG_CODECASH.md` §1, §3 |
 | 27–35 | Chạy thử cùng nhau: clone, `pnpm install && pnpm test`, `docker compose up`, đăng nhập web | §2 của `KICH_BAN_VIBE_CODE.md` |
 | 35–42 | "Xong là thế nào", nhịp làm việc, nơi hỏi | `KICH_BAN_VIBE_CODE.md` §3.1, §6 của tệp này |
 | 42–45 | Mỗi người nói việc ngày mai | §5 |
 
 ## 4. Checklist chuyển một mô-đun cũ
 
-### 4.1. Backend (một nhóm tệp của `codecash/apps/api/src` sang service của mình)
+### 4.1. Backend (một nhóm tính năng trong service của mình)
 
 1. `git switch main && git pull && git fetch upstream` (có phần nền mới thì đồng bộ trước).
 2. `git switch -c feat/<svc>-<việc>`.
-3. Tra `TAN_DUNG_CODECASH.md` §4 (hành động, sửa gì) và `DOI_CHIEU_CODECASH.md` (tệp nào).
-4. Chép tệp cũ vào `service/src/` giữ tên hàm, tên trường, mã lỗi; sửa import (C1) cho biên dịch được.
-5. Liệt kê luật nghiệp vụ trong tệp (bắt AI liệt kê, kèm mục `NGHIEP_VU.md` hoặc mã BR) **trước** khi sửa.
-6. Sửa theo mã C1–C12 áp dụng cho tệp, gồm làm sạch chú thích và tham chiếu cũ (C12); mỗi nhóm sửa một
+3. Đọc `PHAN_TICH_THIET_KE.md` (quy tắc BR, API của service bạn) và `service/SERVICE.md`.
+4. Viết mã trong `service/src/` theo `SERVICE.md`: hạ tầng import từ `@sc/nest-common`, giữ tên hàm, tên trường, mã lỗi đã thống nhất.
+5. Liệt kê luật nghiệp vụ của tính năng (bắt AI liệt kê, kèm mã BR) **trước** khi viết.
+6. Mỗi nhóm thay đổi một
    commit Conventional Commits (`feat(<svc>): …`, `refactor(<svc>): call decision over HTTP`).
-7. DTO cho mọi body mới (C4); route REST đúng §6 thiết kế (C10).
-8. Test: mỗi endpoint một ca đúng + một ca lỗi 4xx; mỗi quy tắc mình phụ trách một ca vi phạm; chép
-   test cũ liên quan (`TAN_DUNG_CODECASH.md` §6).
+7. DTO cho mọi body mới; route REST đúng §6 thiết kế.
+8. Test: mỗi endpoint một ca đúng + một ca lỗi 4xx; mỗi quy tắc mình phụ trách một ca vi phạm.
 9. Cập nhật `openapi.yaml`, `SERVICE.md` (sơ đồ mã, endpoint, rà soát, cải tiến): `pnpm check:docs` xanh.
 10. Thêm ≥ 1 request Postman cho endpoint mới (`btl-backend/postman/`, PR vào repo cha `main`).
 11. `pnpm typecheck && pnpm lint && pnpm format:check && pnpm test` xanh → push → PR (PR nhỏ, một việc) → một người duyệt → merge commit.
 
-### 4.2. Web (một màn của `codecash/apps/web/src/features`)
+### 4.2. Web (một màn trong `src/features`)
 
 1. Nhánh `feat/<phần>-<màn>` từ `main` của `btl-frontend`.
-2. Chép thư mục màn vào `src/features/<phần>/`, giữ cấu trúc và tên; làm sạch chú thích cũ (C12).
-3. Thay lời gọi `shared/api/domain.ts`, `workflow.ts` bằng `src/features/<phần>/api.ts` theo `openapi.yaml`.
-4. Sửa C6 (tiền), C7 (chữ BTC, Data Pack); mọi chữ qua i18next, cả vi và en.
+2. Mã màn nằm trong `src/features/<phần>/` (pages, components, hook, `api.ts`, test).
+3. Gọi API qua `src/features/<phần>/api.ts` theo `openapi.yaml` của service.
+4. Tiền qua `<Money>`; mọi chữ qua i18next, cả vi và en.
 5. Route lazy trong `src/router.tsx`, quyền trong `navConfig.ts`.
 6. Handler MSW theo `openapi.yaml` (service chưa xong vẫn làm được); ≥ 5 test (hàm thuần, tương tác,
    MSW đúng và lỗi).
@@ -92,8 +90,8 @@ Việc đầy đủ của từng người (đến khi bảo vệ): `docs/nhiem-v
 | --- | --- | --- | --- |
 | TV1 | ngày 0 (§2) | outbox relay trong chassis (đẩy mục nhật ký đã ghi trong giao dịch), RabbitMQ trong compose (cùng TV6) | nối service đầu tiên xong vào compose, gateway, CI; gỡ vướng phần nền |
 | TV2 | clone, chạy thử; `openapi.yaml` contract theo §6 thiết kế; `SERVICE.md` | port `domain/templates.ts`, `contract-templates.ts`; port `drafts.ts` nguyên trạng | tách `drafts.ts` (transitions, milestones), BR-A02…A05 có test; màn danh sách hợp đồng trên MSW |
-| TV3 | như trên cho signing; xem `codecash/docs/10_DICH_VU_KY_SO.md` | port `documents.ts`, `pdf-layout.ts`; tải tệp + mã băm, BR-A11 | port `domain/signing.ts`; phiên ký, lượt ký đúng thứ tự (BR-A09) không gọi contract (giả bằng server tạm) |
-| TV4 | như trên cho execution; đọc `09_VIEC_CON_LAI_VA_HOP_VIEC.md` | port `records.ts`, `context.ts`, nạp dữ liệu mẫu (D1, D3) | port `actions/evidence.ts`, `approvals.ts`; nộp chứng từ có BR-B03, B08 |
+| TV3 | như trên cho signing | `documents.ts`, `pdf-layout.ts`; tải tệp + mã băm, BR-A11 | port `domain/signing.ts`; phiên ký, lượt ký đúng thứ tự (BR-A09) không gọi contract (giả bằng server tạm) |
+| TV4 | như trên cho execution; đọc `09_VIEC_CON_LAI_VA_HOP_VIEC.md` | `records.ts`, `context.ts`, nạp dữ liệu mẫu (D1, D3) | `actions/evidence.ts`, `approvals.ts`; nộp chứng từ có BR-B03, B08 |
 | TV5 | repo decision: chép engine, `pytest` xanh; `openapi.yaml` decision và payment | FastAPI `POST /evaluations` nhận gói dữ kiện; so kết quả với golden | chốt D4 với trưởng nhóm; `openapi.yaml` payment; port `actions/payments.ts` |
 | TV6 | như trên cho audit; đọc `trust/*` | RabbitMQ trong compose cùng TV1; consumer idempotent nhận mục nhật ký | `GET /audit/verify` trên bản sao nhận được; chuyển script chụp màn hình sang web (§3.3 báo cáo) |
 

@@ -9,9 +9,7 @@ các tệp trong bảng mục 3, đọc đúng tệp cần thay vì quét mã.
 - `service/package.json` tên `@sc/service` → **repo cha** (`btl-backend`): chassis, khuôn service,
   tài liệu chung; nhánh `main` thêm gateway, `compose.yaml`, Postman.
 - Tên `@sc/<tên>-service` → **repo service** (`btl-backend-<tên>`): đọc `service/SERVICE.md` trước.
-- Thư mục cùng cấp: `codecash/` (MÃ CŨ, **chỉ đọc**: không sửa, không commit, không chạy lệnh ghi dữ
-  liệu), `btl-backend/`, `btl-backend-<tên>/`, `btl-frontend/`. Thiếu `../codecash` thì dừng, nhắc
-  `git clone https://github.com/Tunhoclaptrinh/Code-n-Cash.git codecash`.
+- Thư mục cùng cấp: `btl-backend/`, `btl-backend-<tên>/`, `btl-frontend/`.
 
 ## 2. Được sửa ở đâu
 
@@ -33,20 +31,15 @@ Không chép chassis vào `service/` để lách.
 | Bản nhiệm vụ của nhóm; việc của từng người | `docs/NHIEM_VU.md`, `docs/nhiem-vu/TV<số>.md` |
 | Bộ tài liệu, đọc gì trước theo vai trò | `docs/README.md` |
 | BTL khác bài dự thi ở đâu, sửa gì cho sát thực tế | `docs/DINH_VI_SAN_PHAM.md` |
-| Phần mã cũ nào giữ, chỉnh, bỏ; sửa chung C1–C12 | `docs/TAN_DUNG_CODECASH.md` |
 | Toàn cảnh: service, cổng, schema, ai gọi ai, token, luồng chính | `docs/HE_THONG.md` |
 | Phạm vi, tính năng, quy tắc BR, API từng service, saga, ma trận yêu cầu hai môn | `docs/PHAN_TICH_THIET_KE.md` |
 | Vì sao chọn kiến trúc, công nghệ nào; luồng chính đồng bộ hay bất đồng bộ, đi qua service nào | `docs/LUAN_CU_KIEN_TRUC.md` |
 | Chassis có gì; CRUD chung (lọc, nhập, xuất); định dạng lỗi | `packages/nest-common/MODULES.md` |
 | Một service: dữ liệu, endpoint, sơ đồ mã, sơ đồ luồng | `service/SERVICE.md`, `service/openapi.yaml` |
-| Nghiệp vụ: vai trò, vòng đời, luật, tính tiền, mã trạng thái | `../codecash/docs/NGHIEP_VU.md` (bản duy nhất; mục 14 là từ điển trạng thái) |
-| Luồng đầu–cuối, thiết kế bảng | `../codecash/docs/33_LUONG_NGHIEP_VU_DAU_CUOI.md`, `../codecash/docs/31_THIET_KE_CSDL_POSTGRES.md` |
-| Dữ liệu mẫu của bài toán gốc (100 hợp đồng, 405 mốc) | `../codecash/BangD-Case4/DataPack-CASE4_SmartContractWorkflow/` |
-| Tệp cũ nào chuyển sang service nào | `docs/DOI_CHIEU_CODECASH.md` |
 | Ai làm gì, ngày nào, prompt mẫu | `docs/KICH_BAN_VIBE_CODE.md` |
 | Quy trình nhánh, cấu trúc repo, kéo phần nền | `docs/QUY_TRINH_NHANH.md`, `docs/KIEN_TRUC_REPO.md` |
 
-Mã cũ và tài liệu cũ mâu thuẫn thì `NGHIEP_VU.md` thắng; ghi chỗ mâu thuẫn vào mục "Rà soát" của
+Mã và tài liệu mâu thuẫn thì `docs/PHAN_TICH_THIET_KE.md` thắng; ghi chỗ mâu thuẫn vào mục "Rà soát" của
 `service/SERVICE.md`.
 
 ## 4. Luật cập nhật tài liệu (cùng commit với mã)
@@ -66,25 +59,23 @@ sửa `service/SERVICE.md`, hoặc sửa `packages/nest-common/src/**` mà khôn
 đỏ. Thay đổi thật sự không cần ghi (sửa chính tả, tái cấu trúc bên trong) thì thêm dòng
 `[no-docs] <lý do>` vào một commit message của nhánh.
 
-## 5. Chuyển nghiệp vụ từ CodeCash (bắt buộc theo thứ tự)
+## 5. Thêm nghiệp vụ vào service (bắt buộc theo thứ tự)
 
-1. **Tìm nguồn**: `docs/DOI_CHIEU_CODECASH.md`, `service/SERVICE.md`; mở đúng tệp trong
-   `../codecash/apps/api/src/` (Python: `../codecash/apps/engine/`).
-2. **Đọc trước, viết sau**: liệt kê luật nghiệp vụ tệp cũ đang làm, mỗi luật kèm mục `NGHIEP_VU.md`
-   hoặc mã BR. Không tìm được nguồn thì hỏi, không bịa.
-3. **Chép rồi chỉnh**, giữ tên hàm, tên trường, mã lỗi cũ: hạ tầng import từ `@sc/nest-common`; chỉ
-   đọc, ghi **bảng của service này** (dữ liệu service khác lấy qua API hoặc sự kiện); người gọi lấy
-   từ `req.user`, không tin vai trò, tổ chức gửi lên từ client.
-4. **Rà soát**: ghi vào `SERVICE.md` mục "Rà soát" (lệch, thiếu) và "Cải tiến so với CodeCash".
-   Không đổi kết quả nghiệp vụ (tiền, quyết định, trạng thái) khi chưa ghi lý do và được đồng ý.
-5. **Test**: mỗi endpoint ít nhất một ca thành công và một ca lỗi 4xx có `code`; chuyển test cũ liên
-   quan (`../codecash/tests/foundation/*.test.mjs`, `../codecash/tests/*.py`).
+1. **Tìm nguồn**: `docs/PHAN_TICH_THIET_KE.md` (quy tắc BR, API của service), `service/SERVICE.md`.
+2. **Đọc trước, viết sau**: liệt kê luật nghiệp vụ tính năng phải làm, mỗi luật kèm mã BR. Không tìm
+   được nguồn thì hỏi, không bịa.
+3. **Viết mã** theo `SERVICE.md`: hạ tầng import từ `@sc/nest-common`; chỉ đọc, ghi **bảng của
+   service này** (dữ liệu service khác lấy qua API hoặc sự kiện); người gọi lấy từ `req.user`, không
+   tin vai trò, tổ chức gửi lên từ client.
+4. **Rà soát**: ghi vào `SERVICE.md` mục "Rà soát" (lệch, thiếu) và "Cải tiến". Không đổi kết quả
+   nghiệp vụ (tiền, quyết định, trạng thái) khi chưa ghi lý do và được đồng ý.
+5. **Test**: mỗi endpoint ít nhất một ca thành công và một ca lỗi 4xx có `code`.
 6. **Tài liệu** theo mục 4, rồi **kiểm tra** (mục 7) xanh mới báo xong.
 
 ## 6. Quy tắc mã
 
 - Định danh, chú thích tiếng Anh; tài liệu nhóm tiếng Việt.
-- Tiền không dùng số thực: chuỗi thập phân hoặc số nguyên đơn vị nhỏ nhất, như CodeCash.
+- Tiền không dùng số thực: chuỗi thập phân hoặc số nguyên đơn vị nhỏ nhất.
 - Lỗi: exception của Nest với mã `UPPER_SNAKE_CASE` (`ConflictException("NOT_YOUR_TURN")`); nhiều lỗi
   theo trường: `throw new ValidationProblem([...])`. Bộ lọc chung trả RFC 9457 problem+json
   (`MODULES.md` mục "Định dạng lỗi").
@@ -95,7 +86,7 @@ sửa `service/SERVICE.md`, hoặc sửa `packages/nest-common/src/**` mà khôn
 - Nhật ký kiểm toán chỉ ghi qua `Repository` (chuỗi băm), không sửa, không xoá mục cũ.
 - SoD-1: `ADMIN_AUDITOR` xử lý ngoại lệ, `SYSTEM_ADMIN` quản trị tài khoản và cấu hình, `AUDITOR`
   chỉ đọc.
-- Không chép thông tin đăng nhập, `.env` từ repo cũ; không ghi bí mật vào mã.
+- Không chép thông tin đăng nhập, `.env` từ nơi khác; không ghi bí mật vào mã.
 - Mỗi service một database PostgreSQL riêng (`DATABASE_URL`, schema bên trong `PG_SCHEMA=<tên>`); cổng theo `docs/HE_THONG.md`.
 
 ## 7. Lệnh

@@ -175,7 +175,7 @@ export const AUTO_RELEASE_POLICY = "AUTO_IF_ALL_CONDITIONS";
 
 /**
  * Adds the evaluation terms to package terms before they are frozen and signed, with the rules
- * CodeCash used for contracts drafted in the app (`apps/api/src/domain/factory.ts`, `drafts.ts`):
+ * used for contracts drafted in the app:
  * the rule scope is `<rule set>:<milestone type>`, every required event is a condition, the
  * quorum is the number of approval roles, an INVOICE event makes the invoice required, an open
  * dispute always holds the payment, and only the automatic policy allows release without approval.

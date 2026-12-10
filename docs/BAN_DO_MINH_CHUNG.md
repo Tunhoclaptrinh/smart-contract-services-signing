@@ -67,4 +67,3 @@ hệ. Thay đổi chassis đi qua `core/…` → `base`, sau đó đồng bộ s
 - [HE_THONG.md](HE_THONG.md): cổng, database, token và luồng tích hợp.
 - [LUAN_CU_KIEN_TRUC.md](LUAN_CU_KIEN_TRUC.md): luận cứ thiết kế.
 - [PHAN_TICH.md](PHAN_TICH.md): tài liệu khởi tạo; các mục kế hoạch được đọc theo thời điểm đó.
-- [DOI_CHIEU_CODECASH.md](DOI_CHIEU_CODECASH.md): đối chiếu tệp nguồn để truy vết.

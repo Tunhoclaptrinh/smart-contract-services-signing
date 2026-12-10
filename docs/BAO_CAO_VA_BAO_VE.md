@@ -1,10 +1,9 @@
 # Báo cáo và bảo vệ: dùng lại tài liệu, ảnh cũ thế nào
 
 Tệp này là **kế hoạch viết** cho hai báo cáo, slide, video và buổi bảo vệ. Mỗi mục ghi: viết gì, lấy từ
-đâu (tài liệu mới trong repo hay tài liệu, ảnh cũ của CodeCash), sửa gì, ai viết, bao nhiêu trang.
-Định vị sản phẩm: `DINH_VI_SAN_PHAM.md`. Phần mã tận dụng: `TAN_DUNG_CODECASH.md`.
+đâu (tài liệu mới trong repo hay tài liệu, ảnh sẵn có), sửa gì, ai viết, bao nhiêu trang.
+Định vị sản phẩm: `DINH_VI_SAN_PHAM.md`.
 
-Đường dẫn `codecash/…` tính từ thư mục làm việc chung (thư mục cùng cấp với `btl-backend`).
 
 **Luật cập nhật**: viết xong một mục thì đánh dấu ở cột "Trạng thái" của §4, §5; đổi màn hình thì
 chụp lại ảnh (§3.3) trước khi dán.
@@ -14,7 +13,7 @@ chụp lại ảnh (§3.3) trước khi dán.
 1. **Dùng nội dung, không dùng khung cuộc thi.** Đoạn nào nói "ban tổ chức", "Data Pack chính thức",
    "Vòng 3", "BTC_SUBMISSION" thì viết lại theo định vị SCW; số liệu engine chỉ xuất hiện ở chương
    đánh giá, đo trên dữ liệu mẫu.
-2. **Mô tả kiến trúc cũ là quá khứ.** CodeCash là monolith; đoạn nào tả "một API", "engine chạy như
+2. **Mô tả kiến trúc cũ là quá khứ.** Hệ thống là monolith; đoạn nào tả "một API", "engine chạy như
    tiến trình con" thì chỉ dùng ở mục "Hiện trạng ban đầu và vì sao tách" của báo cáo MS.
 3. **Viết lại, không dán nguyên.** Đoạn lấy từ tài liệu cũ được viết lại theo giọng và thuật ngữ của
    báo cáo (từ điển trạng thái), hình vẽ lại hoặc xuất lại theo cùng một bộ màu.
@@ -25,7 +24,7 @@ chụp lại ảnh (§3.3) trước khi dán.
 
 ## 2. Kho tài liệu cũ dùng vào đâu
 
-Tài liệu trong `codecash/docs/`. Cột "MS" và "LT" là chương, mục của hai báo cáo ở §4, §5.
+Cột "MS" và "LT" là chương, mục của hai báo cáo ở §4, §5.
 
 | Tài liệu cũ | Nội dung | Dùng vào | Sửa gì |
 | --- | --- | --- | --- |
@@ -63,7 +62,7 @@ Tài liệu mới trong repo này đã viết sẵn phần lớn chương kiến
 
 ## 3. Kho hình
 
-### 3.1. Sơ đồ có sẵn (`codecash/docs/bpmn`, `codecash/docs/diagrams`)
+### 3.1. Sơ đồ có sẵn
 
 | Sơ đồ | Tệp gốc | Dùng vào | Làm gì |
 | --- | --- | --- | --- |
@@ -79,7 +78,7 @@ toàn cảnh service (`HE_THONG.md` §2), token ba lớp (`HE_THONG.md` §3), đ
 (`LUAN_CU_KIEN_TRUC.md` §5), máy trạng thái hợp đồng (`PHAN_TICH_THIET_KE.md` §5.1), S1, S4, L3, L4
 (sơ đồ tuần tự), sơ đồ triển khai compose (container, mạng, volume, cổng duy nhất 3000).
 
-### 3.2. Ảnh chụp có sẵn (`codecash/apps/web/public/guide/images`, 96 tệp)
+### 3.2. Ảnh chụp có sẵn (96 tệp trong `public/guide/images` của web)
 
 Nhóm theo màn; mỗi nhóm ghi dùng vào hình nào của báo cáo và ai chụp lại.
 
@@ -102,16 +101,16 @@ Nhóm theo màn; mỗi nhóm ghi dùng vào hình nào của báo cáo và ai ch
 | Kiểm toán | `integrity` | MS 2.5 (L7) | TV6 (thêm ảnh DLQ) |
 | Dữ liệu Data Pack | `data`, `data-kpi`, `data-upload`, `data-trace` | MS 6.3 (màn "Kiểm chứng bộ luật") | TV5 nếu giữ D2 |
 
-Ảnh **mới phải chụp** (không có ở CodeCash): `docker compose ps` và mỗi service một database; Swagger
+Ảnh **mới phải chụp** (không có ở bản gốc): `docker compose ps` và mỗi service một database; Swagger
 từng service; Newman xanh; GitHub Actions xanh (job `stack`); thí nghiệm F1–F4 (biểu đồ k6 trước/sau,
 log bù trừ, DLQ có message hỏng); React Profiler trước/sau (TV4); Lighthouse trước/sau (TV6); báo cáo
 độ phủ Vitest; các màn xác thực mới.
 
 ### 3.3. Cách chụp lại hàng loạt
 
-`codecash/scripts/guide-screenshots.mjs` đăng nhập từng vai trò từ menu demo, làm thao tác thật (duyệt,
-ký, giải quyết tranh chấp) rồi chụp, khoanh số đỏ. Chuyển nó sang `btl-frontend/scripts/` (TV6, phần
-nền web), đổi `WEB_URL` trỏ vào web chạy qua gateway của compose, đổi tên ảnh khi màn đổi. Mỗi lần giao
+Script chụp hướng dẫn trong `btl-frontend/scripts/` đăng nhập từng vai trò từ menu demo, làm thao tác thật (duyệt,
+ký, giải quyết tranh chấp) rồi chụp, khoanh số đỏ (TV6, phần
+nền web); `WEB_URL` trỏ vào web chạy qua gateway của compose, đổi tên ảnh khi màn đổi. Mỗi lần giao
 diện đổi, chạy lại một lệnh là có bộ ảnh mới cho cả hướng dẫn trong ứng dụng lẫn báo cáo.
 
 Quy ước: ảnh báo cáo khổ 1440×900, chế độ sáng, dữ liệu mẫu đã khôi phục; tên `MS-<chương>-<số>-<mô-tả>.png`,
@@ -134,7 +133,7 @@ khai và kiểm thử; đánh giá; hạn chế.
 | 1.5 Quy tắc nghiệp vụ | bảng 27 quy tắc có mã lỗi (MS-R1) | 2 | `PHAN_TICH_THIET_KE.md` §4 | | TV2 gom, mỗi người viết quy tắc của mình | |
 | 1.6 Ràng buộc pháp lý | trần phạt, chữ ký điện tử, hoá đơn, không giữ tiền | 0,5 | `DINH_VI_SAN_PHAM.md` §4.2 | | TV2 | |
 | **2. Kiến trúc** | | **8** | | | TV1 chủ trì | |
-| 2.1 Hiện trạng ban đầu và vì sao tách | CodeCash monolith; tải thật; lý do thật | 1,5 | `LUAN_CU_KIEN_TRUC.md` §1 | kiến trúc cũ | TV1 | |
+| 2.1 Hiện trạng ban đầu và vì sao tách | hệ thống monolith; tải thật; lý do thật | 1,5 | `LUAN_CU_KIEN_TRUC.md` §1 | kiến trúc cũ | TV1 | |
 | 2.2 Sơ đồ một trang, bảng service – dữ liệu – trách nhiệm | | 1,5 | `HE_THONG.md` §1–2 | toàn cảnh | TV1 | |
 | 2.2a Vì sao chia đúng 6 service | sáu tiêu chí, số đo lịch sử mã, kịch bản thay đổi và sự cố, so sánh 4 phương án, ranh giới yếu | 2 | `LUAN_CU_KIEN_TRUC.md` §2 | bảng §2.6 | TV1 |
 | 2.3 Gateway và xác thực ba lớp | RS256, JWKS, refresh, giới hạn | 1,5 | `gateway/README.md`, `HE_THONG.md` §3 | token ba lớp | TV1 | |
@@ -200,7 +199,7 @@ Chỉ liệt kê văn bản pháp luật đã dẫn (`DINH_VI_SAN_PHAM.md` §4.2
 
 ## 8. Kịch bản demo trực tiếp (khoảng 15 phút cho môn MS)
 
-Dựa trên `codecash/docs/KICH_BAN_DEMO.md` và câu chuyện ở `33_…` §4.2, đổi sang SCW và thêm cảnh lỗi.
+Dựa trên kịch bản demo hiện có (`DEMO_KICH_BAN` của nhóm), có thêm cảnh lỗi.
 Chuẩn bị: `docker compose up --build --wait`; đăng nhập quản trị, khôi phục dữ liệu mẫu; mở sẵn hai cửa
 sổ trình duyệt (bên mua, nhà cung cấp) và một cửa sổ terminal.
 

@@ -1,10 +1,8 @@
 # Nguồn gốc và phạm vi phát triển
 
-Smart Contract Workflow kế thừa một phần mã, đặc tả và dữ liệu mẫu từ
-[CodeCash tại commit c667ec4](https://github.com/Tunhoclaptrinh/Code-n-Cash/tree/c667ec4).
-Các thành phần có nguồn UniFlow qua CodeCash giữ ghi nhận nguồn tương ứng. Phân tích lúc
-khởi tạo nằm ở [PHAN_TICH.md](PHAN_TICH.md); đối chiếu cụ thể ở
-[DOI_CHIEU_CODECASH.md](DOI_CHIEU_CODECASH.md) và [TAN_DUNG_CODECASH.md](TAN_DUNG_CODECASH.md).
+Smart Contract Workflow dùng lại một phần mã, đặc tả và dữ liệu mẫu có sẵn của nhóm; các thành
+phần có nguồn UniFlow giữ ghi nhận nguồn tương ứng. Phân tích lúc khởi tạo nằm ở
+[PHAN_TICH.md](PHAN_TICH.md).
 
 ## Phạm vi kế thừa và thích nghi
 
